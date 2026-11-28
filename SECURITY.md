@@ -28,7 +28,7 @@ Only the latest tagged version and `main` get fixes.
 - The file format and its checks: the C++ library and CLI (`src/`), the browser verifier (`docs/`), and the
   independent Python reader (`tools/fseal_py.py`).
 - Verification giving the wrong verdict: a change after sealing that is not caught when it should be (see the table
-  in the README), or an honest log reported as tampered.
+  in [handbook/how-it-works.md](handbook/how-it-works.md)), or an honest log reported as tampered.
 - Hostile input: a log, receipts file or key that crashes or hangs the CLI or the page, reads out of bounds, or runs
   code. The page should never send a file anywhere.
 - `fseal recover` deleting anything other than a torn final record.
@@ -36,11 +36,11 @@ Only the latest tagged version and `main` get fixes.
 
 ## Out of scope
 
-These are documented limits, not vulnerabilities (the full list is in [THREAT_MODEL.md](THREAT_MODEL.md)):
+These are documented limits, not vulnerabilities (the full list is in [THREAT_MODEL.md](handbook/THREAT_MODEL.md)):
 
 - Data that was false when it was sealed (spoofed sensors, edits before sealing).
 - Records written after the last receipt.
 - A leaked signing key together with a compromised receipt holder.
-- A whole log rebuilt by its holder and checked without receipts (Attack 2 in the README).
+- A whole log rebuilt by its holder and checked without receipts (Attack 2 in [handbook/operator-guide.md](handbook/operator-guide.md#see-it-work)).
 - The PX4 converter not preserving every byte of the original `.ulg` file.
 - Platforms other than Linux x86_64 for the release binary, and OpenSSL itself (report OpenSSL bugs to OpenSSL).

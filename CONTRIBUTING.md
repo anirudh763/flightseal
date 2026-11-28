@@ -9,7 +9,7 @@ ones.
   autopilot and log format you used. Please don't attach logs that you are not allowed to share.
 - **Break it.** A change after sealing that verification misses, or a hostile file that crashes the CLI or the page,
   is the most valuable report. See [SECURITY.md](SECURITY.md) for how to report one privately.
-- **Write another reader.** The format is described in the README ("How it works"). A reader in another language that
+- **Write another reader.** The format is described in [handbook/how-it-works.md](handbook/how-it-works.md#how-it-works). A reader in another language that
   agrees with the CLI on the samples is a useful cross-check.
 
 ## Setting up

@@ -72,11 +72,11 @@ adapter; the HTTP API and Cognito are designed and synthesised only. Nothing has
 registry's received time is its own clock, not a trusted timestamp; RFC 3161 and S3 Object Lock are not built.
 $5 a month is a workload target, not a cap.
 
-- [docs/aws/ARCHITECTURE_AWS.md](docs/aws/ARCHITECTURE_AWS.md): trust boundaries, identity adapter, data stored and never stored, idempotency, withdrawal, deletion and restore
-- [docs/aws/COVERAGE.md](docs/aws/COVERAGE.md): what was checked locally, in LocalStack, on real AWS (nothing) and designed only
-- [docs/aws/COST.md](docs/aws/COST.md): us-east-1 estimate, error and abuse scenarios
-- [docs/aws/RUNBOOK_AWS.md](docs/aws/RUNBOOK_AWS.md): deploy, destroy, roll back, restore, LocalStack
-- [Architecture spine](_bmad-output/initiative-hashwing-aws/architecture-hashwing-aws/architecture-hashwing-aws.md): the binding decisions for further AWS work
+- [docs/aws/ARCHITECTURE_AWS.md](../docs/aws/ARCHITECTURE_AWS.md): trust boundaries, identity adapter, data stored and never stored, idempotency, withdrawal, deletion and restore
+- [docs/aws/COVERAGE.md](../docs/aws/COVERAGE.md): what was checked locally, in LocalStack, on real AWS (nothing) and designed only
+- [docs/aws/COST.md](../docs/aws/COST.md): us-east-1 estimate, error and abuse scenarios
+- [docs/aws/RUNBOOK_AWS.md](../docs/aws/RUNBOOK_AWS.md): deploy, destroy, roll back, restore, LocalStack
+- [Architecture spine](../_bmad-output/initiative-hashwing-aws/architecture-hashwing-aws/architecture-hashwing-aws.md): the binding decisions for further AWS work
 
 An earlier idea for an S3 Object Lock archive with Lambda validation, KMS Ed25519 signing and Athena queries
 ([decision 17](DECISIONS.md)) was not built and is not part of the registry. If KMS signing is ever proposed, a real

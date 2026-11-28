@@ -19,7 +19,7 @@ The user's request and the owner's RULES.md take precedence over anything here.
 ## Read before changing code
 `RULES.md`, the shared design standard (`rebuild.md`), SKILLS-MAP and `skills-findings.md` are owner-side documents kept
 outside this repository; ask the owner for them rather than looking for them here.
-1. `DESIGN.md` in this repo: light tokens, frame, routes, the evidence-chain view and the trust copy rules.
+1. [handbook/DESIGN.md](handbook/DESIGN.md) in this repo: light tokens, frame, routes, the evidence-chain view and the trust copy rules.
 2. The shared design standard (owner's rebuild.md and its identity addendum): light default, 44px targets, the
    root visual gate.
 3. SKILLS-MAP rows for this repo: 1 (nodebestpractices, for tests/web), 2 (vercel-labs web-design-guidelines), and
@@ -61,7 +61,8 @@ outside this repository; ask the owner for them rather than looking for them her
 - Report exact commands and real counts. Never report a check you did not run.
 
 ## Honesty
-- Every number in README or UI copy is measured or already evidenced in the repo.
+- Every number in README or UI copy is measured or already evidenced in the repo. README.md is the short front door
+  (350–500 words); reference material, guides, test tables and dated notes live in [handbook/](handbook/README.md).
 - Keep the AI-assistance disclosure. Do not claim manual screen-reader testing unless a human did it.
 
 ## Out of scope for agents in this repo

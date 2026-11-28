@@ -84,7 +84,7 @@ that go backwards so an analyst can look at them.
 
 ## Receipt registry (optional server)
 
-`registry/` and `infra/` describe an optional witness server (see [docs/aws/ARCHITECTURE_AWS.md](docs/aws/ARCHITECTURE_AWS.md)).
+`registry/` and `infra/` describe an optional witness server (see [docs/aws/ARCHITECTURE_AWS.md](../docs/aws/ARCHITECTURE_AWS.md)).
 It has not been deployed to real AWS. It stores only commitments: org, key fingerprint, head, count, the time the
 server received the receipt, idempotency records and share/withdrawal/deletion state. It never receives the log,
 file names, manifests, salts, per-file digests, GPS or notes.
@@ -111,7 +111,7 @@ file names, manifests, salts, per-file digests, GPS or notes.
 | Retry a lost share, or re-send a lost registration, after a restore | **not prevented** | if the share and its idempotency record were both created after the backup, the same client retry returns 201 active with a fresh 30 days (past its original expiry, so an expired link works again); a lost registration re-sent gets a new `received_at`. Fix decided, not built: the security journal (spine AD-20) restores the original times |
 | Guess a share link | infeasible | 256-bit random token; only its SHA-256 is stored; unknown, withdrawn, expired and deleted links give the same 404 |
 | Read state during a store outage | refused (503) | every read of share, registration, key or restore state fails closed |
-| Run up the bill | **not prevented** | stage throttling bounds the rate; a budget only alerts and does not cap spend; an operator can pause all traffic reversibly (`TrafficPaused=true` sets both throttles to 0, data kept), synthesised only and not verified on AWS ([COST.md](docs/aws/COST.md)) |
+| Run up the bill | **not prevented** | stage throttling bounds the rate; a budget only alerts and does not cap spend; an operator can pause all traffic reversibly (`TrafficPaused=true` sets both throttles to 0, data kept), synthesised only and not verified on AWS ([COST.md](../docs/aws/COST.md)) |
 | Keep a member's identity in the registry for good | limited to 90 days | `enrolled_by` on KEY items and key tombstones is scrubbed 90 days after enrollment, daily and before a restore reopens; expired challenges and envelopes are deleted. Backups (35 days), Cognito and 7-day logs are outside it |
 | List or withdraw another company's share links | refused | `GET /v1/shares` lists only the caller's org index and is admin only; withdraw by id needs the share's org and registration to match the caller's org and the path, else the identical 404; no raw token is stored or returned |
 | A compromised AWS account or Cognito administrator | **not detected** | they can rewrite the table, which is the witness record |
