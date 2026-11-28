@@ -207,9 +207,9 @@ export function countsLine(items = [], extras = []) {
  * ponytail: matches by name only; folder picks (relative paths) are not offered, add path keys if they are.
  */
 export function pairFiles(manifest, locals) {
-  // Two chosen files may share a name only when the list has room for both: items with that name, or items sealed
-  // without a name (those pair by size and digest, so a shared file name doesn't matter to them).
-  const unnamed = manifest.items.filter((item) => !item.name).length;
+  // Two chosen files may share a name only when the list has room for both: items with that name, or, in a list sealed
+  // without names (the default), any items, since those pair by size and digest and a shared file name doesn't matter.
+  const unnamed = manifest.items.every((item) => !item.name) ? manifest.items.length : 0;
   const listed = new Map();
   for (const item of manifest.items) if (item.name) { const base = item.name.split('/').pop(); listed.set(base, (listed.get(base) || 0) + 1); }
   const seen = new Map();
