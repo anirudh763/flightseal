@@ -1,4 +1,5 @@
 import { crc32, createStoreZip } from './zip-store.mjs';
+import { SUPPORT_FORMAT, validateSupportCase } from './support-case.mjs';
 
 const reportMarker = 'hashwing-proof-report v1';
 const names = ['manifest.fseal', 'receipt.txt', 'report.json'];
@@ -33,9 +34,13 @@ export async function readSignedReport(report, manifest) {
   if (manifest.items.length < 2 || !tail || tail.name !== item.name || tail.note !== item.note || tail.bytes !== item.bytes || tail.sha256 !== item.sha256) {
     throw new Error('The bundled report does not match the signed list. Request the original proof ZIP.');
   }
+  const bytes = new Uint8Array(await report.arrayBuffer());
+  let strict = null;
+  try { strict = decoder.decode(bytes); } catch { /* v2 rejects it below; v1 keeps its lossy reading */ }
   let value;
-  try { value = JSON.parse(await report.text()); }
+  try { value = JSON.parse(strict ?? new TextDecoder().decode(bytes)); }
   catch { throw new Error('The signed report cannot be read. Request a new proof ZIP.'); }
+  if (value?.format === SUPPORT_FORMAT) return validateSupportCase(value, strict === null ? null : bytes, manifest);
   if (value?.format !== 'hashwing-proof-v1' || !validCaseId(value.caseId) ||
       (value.flightEnded !== null && !isoTime(value.flightEnded)) || !isoTime(value.sealedAt)) {
     throw new Error('The signed report format is unsupported. Request a new proof ZIP.');

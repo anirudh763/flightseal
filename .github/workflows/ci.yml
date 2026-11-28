@@ -166,7 +166,7 @@ jobs:
         working-directory: newweb
         run: npm run test:browser
       - name: MAVLink inspection and proof bundle contracts
-        run: node --test newweb/tests/mavlink-inspection.test.mjs newweb/tests/proof-bundle.test.mjs
+        run: node --test newweb/tests/mavlink-inspection.test.mjs newweb/tests/proof-bundle.test.mjs newweb/tests/support-case.test.mjs
       - name: Nine real-engine edge cases and tampered report exports
         run: node newweb/tests/edge-matrix.mjs
       - name: Root-hosted keyboard, offline updates and production routes

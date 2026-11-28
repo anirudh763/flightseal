@@ -51,7 +51,7 @@ outside this repository; ask the owner for them rather than looking for them her
   and in another shell `HASHWING_BASE_URL=http://127.0.0.1:3911 node newweb/tests/private-lifecycle.mjs` (20 checks;
   20/20 at 1a6f8d6). Without `HASHWING_BASE_URL` it defaults to 127.0.0.1:3001, which may be an unrelated old server:
   that caused one confirmed false failure (an earlier one was very likely the same).
-- Console: `python3 tools/fetch_sample.py tests/.data && npm --prefix newweb run build && npm --prefix newweb run test:browser` (runs `console.mjs`, `manifest-mode.mjs`, then `jobs.mjs`; the jobs store unit tests are `node --test newweb/tests/jobs-store.test.mjs`, 4 tests), then `node newweb/tests/edge-matrix.mjs` (the latter owns its browser lock).
+- Console: `python3 tools/fetch_sample.py tests/.data && npm --prefix newweb run build && npm --prefix newweb run test:browser` (runs `console.mjs`, `manifest-mode.mjs`, `jobs.mjs`, then `support-case-flow.mjs`; the jobs store unit tests are `node --test newweb/tests/jobs-store.test.mjs`, 4 tests), then `node newweb/tests/edge-matrix.mjs` (the latter owns its browser lock).
 - Browser: `node tests/web/e2e.mjs` (5 checks) and `node tests/web/routes.mjs` (6 checks). axe-core reports 0
   violations in light and dark, at 1280 and 320 px.
 - Gate environment notes kept from that history: run root pytest with Python 3.12 (system Python 3.11 hit a

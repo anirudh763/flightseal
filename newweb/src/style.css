@@ -1303,3 +1303,14 @@ table.jobs-table { min-width: 0; width: 100%; table-layout: auto; }
 .review-queue-list li { display: grid; gap: 8px; border-top: 1px solid var(--line); padding-block: 12px; justify-items: start; min-width: 0; }
 .review-queue-list code { overflow-wrap: anywhere; }
 #review-digest { display: block; width: min(100%, 42rem); min-height: 44px; margin-bottom: 8px; }
+
+/* Inspection support case (docs/designs/support-case.md) */
+.support-case { display: grid; gap: 6px; margin: 0; padding: 12px; border: 1px solid var(--line); border-radius: 8px; min-width: 0; }
+.support-case legend { font-weight: 600; padding: 0 4px; }
+.support-case legend span { font-weight: 400; color: var(--muted, inherit); }
+.support-role { display: grid; gap: 6px; padding-top: 6px; border-top: 1px solid var(--line); }
+.support-role select { min-height: 44px; max-width: 100%; }
+.support-absent { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 0; padding: 0; border: 0; min-width: 0; }
+.support-absent input[type="text"], .support-absent input:not([type]) { flex-basis: 100%; }
+.support-status ul { margin: 6px 0; padding-left: 20px; display: grid; gap: 6px; }
+.support-status li { overflow-wrap: anywhere; }

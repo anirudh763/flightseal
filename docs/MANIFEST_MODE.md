@@ -121,7 +121,12 @@ any name.
 This is `compareFiles` in `docs/manifest.mjs` and `tools/manifest.py`. The console's Verify page pairs by name
 instead (`pairFiles` in `newweb/src/recipient-trust.mjs`, AC-55): a named item pairs with the chosen file of the
 same name, and only items sealed without a name pair by size and digest, so a renamed byte-identical file reads
-Missing plus Not in the list.
+Missing plus Not in the list. When the list has several items with one name, each first takes a chosen file with that
+name and its exact size and digest; a remaining same-name file reads Bytes differ only if exactly one such item and one
+such file are left. Otherwise those items read Missing and the files Not in the list, under "Files differ or are
+missing": the check does not guess which same-name item a changed copy belongs to. Two chosen files may share a name
+only when the list has at least that many items with it, or when the list was sealed entirely without names (those
+items pair by size and digest) (changed 2026-11-28, docs/designs/support-case.md).
 
 Duplicate digests are allowed. Each local file and each item pairs at most once. "Bytes differ" means only that a
 file with that name now has different bytes. Editing, re-saving, a metadata change, recompression, truncation or
