@@ -6,7 +6,7 @@ The user's request and the owner's RULES.md take precedence over anything here.
 ## Scope
 - Work only inside this repository and on your assigned branch.
 - Stack: C++17/OpenSSL CLI and library (`src/`), Python tools (`tools/`), a static vanilla-JS verifier page
-  (`docs/`, served by GitHub Pages), and the owner-requested React/Tailwind console (`newweb/`, built into
+  (`docs/`, served by GitHub Pages and by Vercel from `main` per `vercel.json`), and the owner-requested React/Tailwind console (`newweb/`, built into
   `docs/console/`). The console is canonical; keep legacy links working through the root redirect, not a second UI. Rebuild generated console assets through
   `npm --prefix newweb run build`; do not hand-edit them. Add dependencies only when the task requires them.
 - Console rebuild rule (also after every merge that touches `docs/console`; never hand-merge or hand-resolve

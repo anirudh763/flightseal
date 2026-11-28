@@ -1,7 +1,8 @@
 # HashWing handbook
 
 Reference material that used to live in the top-level README or beside it. The [README](../README.md) is the short
-front door; everything here keeps its original wording, with links updated for the new location.
+front door; everything here keeps its original wording, with links updated for the new location and three
+sentences reworded where they pointed at other parts of the old README.
 
 ## Using it
 - [Overview](overview.md): the problem, names, status and receipt custody.

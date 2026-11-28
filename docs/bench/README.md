@@ -36,4 +36,4 @@ median 214,682). Read the medians as rough figures, not precise ratios.
 The table that the README showed from 2026-11-10 (commit 540236c) until this run was measured with `fseal-bench records.tsv <dir> 5` on the same
 64,542-record PX4 conversion, on an Intel Xeon @ 2.10 GHz, 2 vCPUs, ext4 on a cloud VM disk, SQLite 3.45.1. Its raw
 output, commit, compiler, mount options and measurement date were not committed, so it cannot be reproduced or checked from this
-repository. It is kept in the README only as a labelled historical figure.
+repository. It is kept in [handbook/results.md](../../handbook/results.md) only as a labelled historical figure.
