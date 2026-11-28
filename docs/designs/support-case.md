@@ -21,7 +21,7 @@ written as `JSON.stringify(value, null, 2) + '\n'` with keys in this order:
 | `format` | `"hashwing-proof-v2"` | — |
 | `caseId` | as v1: 1–64 of `A-Z a-z 0-9 . _ -`, starting alphanumeric | — |
 | `caseType` | `"inspection-support"` (the only value) | — |
-| `softwareBuild` | 1–120 UTF-8 bytes, no control characters, no leading or trailing space | operator reported |
+| `softwareBuild` | 1–120 UTF-8 bytes, no control, bidi-control or line-separator characters, no leading or trailing space | operator reported |
 | `observedBehavior` | 1–500 UTF-8 bytes, same rules | operator reported |
 | `flightEnded` | ISO-8601 UTC with milliseconds, or `null` | operator reported |
 | `sealedAt` | ISO-8601 UTC with milliseconds | device clock |
