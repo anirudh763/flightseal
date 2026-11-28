@@ -201,8 +201,9 @@ export function countsLine(items = [], extras = []) {
 
 /**
  * Pairing for Verify (AC-55): a named item pairs with the chosen file of the same name, so a renamed byte-identical
- * file reads Missing plus Not in the list; an item sealed without a name pairs by size and SHA-256. Throws an Error
- * with the user-facing sentence for the two ambiguous cases. locals: [{ name, bytes, sha256 }] in selection order.
+ * file reads Missing plus Not in the list; an item sealed without a name pairs by size and SHA-256. Same-name items
+ * take exact copies first and are never guessed (docs/designs/support-case.md). Throws an Error with the user-facing
+ * sentence for the two ambiguous cases. locals: [{ name, bytes, sha256 }] in selection order.
  * ponytail: matches by name only; folder picks (relative paths) are not offered, add path keys if they are.
  */
 export function pairFiles(manifest, locals) {
@@ -248,7 +249,7 @@ export function pairFiles(manifest, locals) {
 
 /** Report for a verified manifest check. items: compareFiles items; locals: hashed local files. */
 /** applyRecord: optional (result) => applyRegistryRecord(...) closure, built only in registry-on code. */
-export function manifestReport({ sealedName = '', trust, sources = {}, keyFingerprint = '', head = '', sealedAt = '', items = [], extras = [], locals = [], registry = null, applyRecord = null, proofReport = null }) {
+export function manifestReport({ sealedName = '', trust, sources = {}, keyFingerprint = '', head = '', sealedAt = '', items = [], extras = [], locals = [], registry = null, applyRecord = null, proofReport = null, caseLines = [] }) {
   const checked = verdict({ signed: true, trust, items, extras });
   const { result, line: record } = applyRecord ? applyRecord(checked) : { result: checked, line: null };
   const resultLine = `Result: ${result.headline}. ${result.sentence}`;
@@ -277,6 +278,7 @@ export function manifestReport({ sealedName = '', trust, sources = {}, keyFinger
     ...recordLines,
     `HashWing manifest check report: ${sealedName}`,
     ...(proofReport ? [`Case ID: ${proofReport.caseId}`] : []),
+    ...caseLines,
     'Manifest: verified (signature checked)',
     `Key trust: ${line}`,
     ...(entry ? [`Key source: ${sources[entry.source] || entry.source}`] : []),
@@ -293,12 +295,12 @@ export function manifestReport({ sealedName = '', trust, sources = {}, keyFinger
     'Names, sizes and digests come from the signed manifest. Operator notes and times are what the operator entered; HashWing did not measure them.',
   ].join('\n') + '\n';
   const markdown = `${[resultLine, ...recordLines].join('\n\n')}\n\n# HashWing manifest check report\n\n${[
-    `- Sealed list: ${sealedName}`, ...(proofReport ? [`- Case ID: ${proofReport.caseId}`] : []), '- Manifest: verified (signature checked)', `- Key trust: ${line}`,
+    `- Sealed list: ${sealedName}`, ...(proofReport ? [`- Case ID: ${proofReport.caseId}`] : []), ...caseLines.map((l) => (l.startsWith('  ') ? `  - ${l.trim()}` : `- ${l}`)), '- Manifest: verified (signature checked)', `- Key trust: ${line}`,
     ...(entry ? [`- Key source: ${sources[entry.source] || entry.source}`] : []), `- Key fingerprint: \`SHA-256 ${groups(keyFingerprint)}\``, `- Chain head: \`${head}\``,
   ].join('\n')}\n\n## Times\n\n${fields.map((field) => `- ${field.label}: ${field.value} (${field.basis})`).join('\n')}\n\n## Files\n\n${[...itemLines, ...extraLines].map((l) => (l.startsWith('  ') ? `  - ${l.trim()}` : `- ${l}`)).join('\n')}\n${differs ? `\n## ${BYTES_DIFFER.title}\n\n${BYTES_DIFFER.text}\n` : ''}`;
   const keyTrust = { status: trust?.status || 'untrusted', line, company: entry?.name ?? null, source: entry?.source ?? null, sourceLabel: entry ? (sources[entry.source] || entry.source) : null, addedAt: entry?.addedAt || null, confirmedAt: entry?.confirmedAt || null, replacedAt: entry?.replacedAt || null, compromisedAt: trust?.compromisedAt || entry?.compromisedAt || null, fingerprint: keyFingerprint || null };
   const json = JSON.stringify({
-    result: resultLine, kind: 'hashwing-manifest-check', sealedFile: sealedName, verdict: { key: result.key, headline: result.headline, sentence: result.sentence }, ...(record ? { record } : {}), manifestVerified: true, head, keyTrust, ...(proofReport ? { caseId: proofReport.caseId } : {}),
+    result: resultLine, kind: 'hashwing-manifest-check', sealedFile: sealedName, verdict: { key: result.key, headline: result.headline, sentence: result.sentence }, ...(record ? { record } : {}), manifestVerified: true, head, keyTrust, ...(proofReport ? { caseId: proofReport.caseId } : {}), ...(caseLines.length ? { supportCase: caseLines } : {}),
     timeProvenance: { fields, intervalMs: reportedInterval(proofReport ? proofReport.flightEnded : landings.length === 1 ? landings[0] : '', proofReport?.sealedAt || sealedAt).ms },
     fileComparison: {
       items: parsed.map((item) => ({ id: item.id, status: item.status, statusLabel: STATUS[item.status], name: item.name, bytes: item.bytes, sha256: item.sha256, localName: item.local == null ? null : locals[item.local]?.name ?? null, localSha256: item.local == null ? null : locals[item.local]?.sha256 ?? null, reportedLanding: item.landing || null, derivedFrom: item.derivedFrom || null, note: item.note })),
@@ -308,7 +310,7 @@ export function manifestReport({ sealedName = '', trust, sources = {}, keyFinger
     report: text,
   }, null, 2);
   const pdfLines = [
-    resultLine, ...recordLines, `Sealed list: ${sealedName}`, 'Manifest: verified (signature checked)', `Key trust: ${line}`,
+    resultLine, ...recordLines, `Sealed list: ${sealedName}`, ...caseLines.map((l) => l.trim()), 'Manifest: verified (signature checked)', `Key trust: ${line}`,
     ...(entry ? [`Key source: ${sources[entry.source] || entry.source}`] : []), `Key fingerprint: SHA-256 ${groups(keyFingerprint)}`, `Chain head: ${head}`,
     '## Times', ...fields.map((field) => `${field.label}: ${field.value} (${field.basis})`),
     '## Files', ...itemLines.map((l) => l.trim()), ...extraLines,

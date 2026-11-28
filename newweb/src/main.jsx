@@ -1,4 +1,5 @@
 import { createProofBundle, makeProofReport, openProofBundle, proofReportItem, readSignedReport, validCaseId } from './proof-bundle.mjs';
+import { CASE_LIMITS, CASE_ROLES, SUPPORT_FORMAT, caseReportLines, caseStatus, makeSupportCaseReport } from './support-case.mjs';
 import { ReviewQueue } from './review-queue.jsx';
 import React, { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -2563,6 +2564,12 @@ const startedAll = (r) => ['file', 'receipt'].every((k) => r.saved?.[k] || r.req
 function ManifestSeal({ hidden, output, setOutput, carry, common, jobRef, signingKey, pilotLine = '', onActiveChange, onUnsaved, onSealed, onDone, onSealMore, shareNote, jobScope, newJobId, onJob, ask, onKeep, onRunning }) {
   const [files, setFiles] = useState([]);
   const [caseId, setCaseId] = useState('');
+  const [supportCase, setSupportCase] = useState(false);
+  const [softwareBuild, setSoftwareBuild] = useState('');
+  const [observed, setObserved] = useState('');
+  const blankRoles = () => CASE_ROLES.map(() => ({ file: '', absent: 'missing', reason: '' }));
+  const [roles, setRoles] = useState(blankRoles); // role choices point at positions in this selection, so a new selection clears them
+  const setRole = (r, patch) => { reset(); setRoles((current) => current.map((role, i) => (i === r ? { ...role, ...patch } : role))); };
   const [includeNames, setIncludeNames] = useState(false);
   const [notes, setNotes] = useState({});
   const [landingLocal, setLandingLocal] = useState('');
@@ -2601,7 +2608,7 @@ function ManifestSeal({ hidden, output, setOutput, carry, common, jobRef, signin
     document.getElementById('manifest-seal')?.focus();
   }, [files]);
   const choose = (list) => {
-    reset(); setNotes({}); setEdited({}); setDerived({}); setLandingLocal(''); // a landing time belongs to one batch
+    reset(); setNotes({}); setEdited({}); setDerived({}); setLandingLocal(''); setRoles(blankRoles()); // a landing time belongs to one batch
     const picked = [...(list || [])];
     if (picked.length > MANIFEST_LIMITS.maxItems) { setFiles([]); fail(`You picked ${picked.length} files. Choose up to ${MANIFEST_LIMITS.maxItems} at a time, and seal the rest as a second list.`); return; }
     setFiles(picked);
@@ -2616,6 +2623,19 @@ function ManifestSeal({ hidden, output, setOutput, carry, common, jobRef, signin
       fail('Use a case ID with 1–64 letters, digits, periods, underscores or hyphens, and select up to 99 files.');
       return;
     }
+    if (supportCase && !proofCase) { fail('Enter a case ID for the support case.'); return; }
+    const inspectionFile = proofCase && carry?.files?.[1];
+    const inspectionIndex = inspectionFile ? files.indexOf(inspectionFile) : -1;
+    const captureIndex = inspectionIndex < 0 ? -1 : files.indexOf(carry.files[0]);
+    const originalIndex = (index) => index - (inspectionIndex >= 0 && index > inspectionIndex ? 1 : 0); // position among the originals
+    const caseRoles = roles.map((role) => (role.file !== '' ? { state: 'included', index: originalIndex(Number(role.file)) }
+      : role.absent === 'unavailable' ? { state: 'unavailable', reason: role.reason.trim() } : { state: 'missing' }));
+    const supportReport = (items, sealedAt, inspection = null) => makeSupportCaseReport({ caseId: proofCase, flightEnded: toIsoFromLocal(landingLocal) || null, sealedAt,
+      softwareBuild: softwareBuild.trim(), observedBehavior: observed.trim(), roles: caseRoles, items, inspection });
+    if (supportCase) { // the same checks the seal makes, so a bad field fails before any hashing
+      try { supportReport(files.filter((_, index) => index !== inspectionIndex).map(() => ({ sha256: '0'.repeat(64) })), new Date().toISOString()); }
+      catch (cause) { fail(cause.message); return; }
+    }
     const controller = new AbortController(); controllerRef.current = controller;
     const sealStart = __REGISTRY_URL__ && onSealed ? registrySealStart() : null; // hashing can take hours: bind to the owner signed in now
     const scope = jobScope; // the job belongs to whoever was signed in when sealing began
@@ -2624,13 +2644,12 @@ function ManifestSeal({ hidden, output, setOutput, carry, common, jobRef, signin
       const hashed = await hashAll(files, controller.signal, setProgress, keptRef.current);
       keptRef.current = new WeakMap(); // kept only across a Cancel or a failure: a later Seal reads the files again
       const sealedAt = new Date().toISOString();
-      const inspectionFile = proofCase && carry?.files?.[1];
-      const inspectionIndex = inspectionFile ? files.indexOf(inspectionFile) : -1;
       // The handoff report preserves inspection findings. The original capture stays separate.
       const inspection = inspectionIndex < 0 ? undefined : JSON.parse(await inspectionFile.text());
-      const report = proofCase ? makeProofReport({ caseId: proofCase, flightEnded: toIsoFromLocal(landingLocal) || null, sealedAt,
-        inspection: inspection && { schema: inspection.schema, parserRevision: inspection.parserRevision, frames: inspection.frames, checksumFailures: inspection.checksumFailures, unsupported: inspection.unsupported, sequenceGaps: inspection.sequenceGaps, findings: inspection.findings, omitted: inspection.omitted } }) : null;
       const items = itemsFor(hashed).filter((_, index) => index !== inspectionIndex);
+      // v2 binds findings to the capture's sealed digest; without the capture selected they are left out.
+      const report = proofCase && supportCase ? supportReport(items, sealedAt, inspection && captureIndex >= 0 ? { result: inspection, index: originalIndex(captureIndex) } : null) : proofCase ? makeProofReport({ caseId: proofCase, flightEnded: toIsoFromLocal(landingLocal) || null, sealedAt,
+        inspection: inspection && { schema: inspection.schema, parserRevision: inspection.parserRevision, frames: inspection.frames, checksumFailures: inspection.checksumFailures, unsupported: inspection.unsupported, sequenceGaps: inspection.sequenceGaps, findings: inspection.findings, omitted: inspection.omitted } }) : null;
       if (report) {
         if (!items.length) throw new Error('Choose at least one original for the proof bundle.');
         items.push(await proofReportItem(report));
@@ -2657,7 +2676,7 @@ function ManifestSeal({ hidden, output, setOutput, carry, common, jobRef, signin
       const bundle = report ? await createProofBundle(sealed.log, handover, report) : null;
       if (controller.signal.aborted) return;
       setOutput({
-        bundle, caseId: proofCase,
+        bundle, caseId: proofCase, support: supportCase ? caseRoles.filter((role) => role.state === 'included').length : null,
         jobId, base, publicKey: sealed.publicKey, fingerprint, items: originals.length, total, savedKey: !!signingKey?.privateKeyPem, saved: { file: false, receipt: false }, names: originals.map((file) => file.name), jobRef: jobRef.trim(),
         log: new File([sealed.log], `${base}.manifest.fseal`, { type: 'application/octet-stream' }),
         handover,
@@ -2680,7 +2699,7 @@ function ManifestSeal({ hidden, output, setOutput, carry, common, jobRef, signin
   // place in the unsaved work (only this exact result), so a discarded list never blocks a logout.
   const sealMore = () => {
     const log = output?.bundle || output?.log;
-    reset(); setCaseId(''); setFiles([]); setNotes({}); setEdited({}); setDerived({}); setLandingLocal('');
+    reset(); setCaseId(''); setSupportCase(false); setSoftwareBuild(''); setObserved(''); setRoles(blankRoles()); setFiles([]); setNotes({}); setEdited({}); setDerived({}); setLandingLocal('');
     if (log) onUnsaved((current) => (current?.files?.[0]?.blob === log ? null : current));
     onSealMore();
   };
@@ -2693,7 +2712,7 @@ function ManifestSeal({ hidden, output, setOutput, carry, common, jobRef, signin
   const live = <p className="visually-hidden" role="status">{phase === 'hashing' ? (quarter > 0 ? `${quarter * 25}% read · ${sizes}` : '') : phase === 'sealing' ? 'Sealing…' : output ? message : ''}</p>;
   if (output?.bundle) return <>{live}<div className="handover handoff">
     <h2 id="manifest-handoff-title" ref={headingRef} tabIndex={-1}>Proof bundle ready</h2>
-    <p>Case <strong>{output.caseId}</strong> · {output.names.length} original files</p>
+    <p>Case <strong>{output.caseId}</strong> · {output.names.length} original files{output.support != null && ` · Inspection support case, ${output.support} of ${CASE_ROLES.length} expected artifacts included`}</p>
     <button id="seal-more-ask-action" className="button primary" type="button" onClick={() => {
       download(`${output.caseId}.hashwing.zip`, output.bundle);
       setOutput((current) => current?.bundle === output.bundle ? { ...current, requested: { file: true, receipt: true } } : current);
@@ -2733,6 +2752,29 @@ function ManifestSeal({ hidden, output, setOutput, carry, common, jobRef, signin
     <label className="field-label" htmlFor="proof-case-id">Case ID <span>(for a proof bundle)</span></label>
     <input id="proof-case-id" aria-describedby={caseId.trim() ? "proof-case-hint" : undefined} value={caseId} maxLength={64} disabled={busy} onChange={(e) => { setError(''); setCaseId(e.target.value); }} />
     {caseId.trim() && <p id="proof-case-hint" className="field-hint">Use an opaque case reference. Include file names under More options to identify changed copies by name.</p>}
+    <label className="check-row"><input id="support-case" type="checkbox" checked={supportCase} disabled={busy} onChange={(e) => { reset(); setSupportCase(e.target.checked); }} />Inspection support case</label>
+    {supportCase && <fieldset className="support-case">
+      <legend>Support case <span>(operator reported, signed, not checked by HashWing)</span></legend>
+      <label className="field-label" htmlFor="support-build">Software build</label>
+      <input id="support-build" type="text" value={softwareBuild} maxLength={CASE_LIMITS.softwareBuild} disabled={busy} onChange={(e) => { reset(); setSoftwareBuild(e.target.value); }} />
+      <label className="field-label" htmlFor="support-observed">Observed behavior <span>(one line)</span></label>
+      <input id="support-observed" type="text" value={observed} maxLength={CASE_LIMITS.observedBehavior} disabled={busy} onChange={(e) => { reset(); setObserved(e.target.value); }} />
+      {CASE_ROLES.map((role, r) => <div key={role.key} className="support-role">
+        <label className="field-label" htmlFor={`support-role-${role.key}`}>{role.label}</label>
+        <select id={`support-role-${role.key}`} value={roles[r].file} disabled={busy} onChange={(e) => setRole(r, { file: e.target.value })}>
+          <option value="">Not included</option>
+          {files.map((file, index) => (file === carry?.files?.[1] ? null : <option key={index} value={String(index)}>{`${index + 1}. ${file.name}`}</option>))}
+        </select>
+        {roles[r].file === '' && <fieldset className="support-absent">
+          <legend className="visually-hidden">{role.label}: why it isn't included</legend>
+          <label className="check-row"><input type="radio" name={`support-absent-${role.key}`} checked={roles[r].absent === 'missing'} disabled={busy} onChange={() => setRole(r, { absent: 'missing' })} />Missing</label>
+          <label className="check-row"><input type="radio" name={`support-absent-${role.key}`} checked={roles[r].absent === 'unavailable'} disabled={busy} onChange={() => setRole(r, { absent: 'unavailable' })} />Unavailable</label>
+          {roles[r].absent === 'unavailable' && <><label className="field-label" htmlFor={`support-reason-${role.key}`}>Why it is unavailable</label>
+            <input id={`support-reason-${role.key}`} type="text" value={roles[r].reason} maxLength={CASE_LIMITS.reason} disabled={busy} onChange={(e) => setRole(r, { reason: e.target.value })} /></>}
+        </fieldset>}
+      </div>)}
+      {carry?.files?.[1] && files.length > 0 && !files.includes(carry.files[0]) && <p className="field-hint" role="status">Inspection findings aren't included: their capture isn't in this selection. Use Prepare evidence package again to include them.</p>}
+    </fieldset>}
     <details className="report-details manifest-options"><summary>More options <ChevronDown size={17} aria-hidden="true" /></summary><div className="manifest-options-body">
       <label className="check-row"><input id="manifest-include-names" type="checkbox" checked={includeNames} disabled={busy} onChange={(e) => { reset(); setIncludeNames(e.target.checked); }} />Include file names</label>
       <label className="field-label" htmlFor="manifest-landing">Reported landing time <span>(optional, for all files, this computer's time zone)</span></label>
@@ -2773,7 +2815,7 @@ function ManifestCheck({ bundleReport, sealed, text, fromLink, recordCheck, anch
   useEffect(() => { if (firstRender.current) { firstRender.current = false; return; } clear(); }, [sealed, text, anchor, company]); // stale results go when an input changes
   const pinsVersion = usePinsVersion();
   const pinsRef = useRef(pinsVersion); pinsRef.current = pinsVersion;
-  const reportFor = (trust, o, registry = null) => manifestReport({ sealedName: o.sealedName, trust, sources: SOURCES, keyFingerprint: o.fingerprint, head: o.head, sealedAt: o.sealedAt, proofReport: o.proofReport, items: o.comparison.items, extras: o.comparison.extras, locals: o.locals, registry, applyRecord: __REGISTRY_URL__ ? recordCheck?.apply : null });
+  const reportFor = (trust, o, registry = null) => manifestReport({ sealedName: o.sealedName, trust, sources: SOURCES, keyFingerprint: o.fingerprint, head: o.head, sealedAt: o.sealedAt, proofReport: o.proofReport, caseLines: o.caseView ? caseReportLines(o.proofReport, o.caseView) : [], items: o.comparison.items, extras: o.comparison.extras, locals: o.locals, registry, applyRecord: __REGISTRY_URL__ ? recordCheck?.apply : null });
   const registryLine = __REGISTRY_URL__ ? useRegistryTimeField(outcome?.verified ? parseHandover(text).receipts : '', { fromLink }) : null; // eslint-disable-line react-hooks/rules-of-hooks -- a build-time constant
   // The registry row follows this device's outbox live (queued, then Registered), so the report is rebuilt with it.
   // Rebuilt with the share record too, so a report never says Verified under a lowered headline (AC-37).
@@ -2837,7 +2879,8 @@ function ManifestCheck({ bundleReport, sealed, text, fromLink, recordCheck, anch
       const seenPins = pinsRef.current; // trust is read after hashing, so a pin changed meanwhile is never missed
       const trust = await (PILOT_AUTHORIZATION_ACCEPTED ? trustForProof(verified.publicKey, text) : trustForKey(verified.publicKey)).catch(() => ({ status: 'untrusted' }));
       if (revision !== revisionRef.current) return;
-      const facts = { sealedName: sealed.name, fingerprint, head: verified.head, sealedAt: proofReport ? null : parseSealedLine(text), proofReport, comparison, locals: hashed, publicKey: verified.publicKey };
+      const caseView = proofReport?.format === SUPPORT_FORMAT ? caseStatus(proofReport, comparison) : null; // runs only after the schema and originals checks
+      const facts = { sealedName: sealed.name, fingerprint, head: verified.head, sealedAt: proofReport ? null : parseSealedLine(text), proofReport, caseView, comparison, locals: hashed, publicKey: verified.publicKey };
       setOutcome({ verified: true, run: revision, focus: {}, ...facts, manifest: verified.manifest, trust, pinsVersion: seenPins, report: reportFor(trust, facts), base: sealed.name.replace(/\.manifest\.fseal$|\.fseal$/, '') || 'hashwing-manifest' });
     } catch (cause) {
       if (revision !== revisionRef.current && cause?.name === 'AbortError') return;
@@ -2882,11 +2925,22 @@ function ManifestCheck({ bundleReport, sealed, text, fromLink, recordCheck, anch
     {message && <p className="field-hint" role="status">{message}</p>}
     {__REGISTRY_URL__ && outcome && recordPending && <p className="field-hint" role="status">Checking the share link…</p>}
     {result && <div className="manifest-outcome"><VerdictBlock result={result} focusKey={outcome.focus} trustHref={trustHref} onTrust={onTrust} downloads={outcome.verified ? downloads : []}
-      lines={outcome.mismatch ? [['Signature', 'Valid'], ['Trusted company', `Not signed by ${outcome.mismatch}'s key`], ...(TRUST_KIND[outcome.trust.status] === 'bad' ? [['Key trust', <TrustLine trust={outcome.trust} />]] : []), ...recordLines] : outcome.verified ? [['Signature', 'Valid'], [outcome.proofReport ? 'Signer trust' : 'Key trust', <TrustLine trust={outcome.trust} />], [outcome.proofReport ? 'File integrity' : 'Files', <span className="mono-values">{countsLine(comparison.items, comparison.extras)}</span>], ['Receipt coverage', 'All items covered'], ...(registryLine ? [['Registry', registryLine.value]] : []), ...recordLines] : [['Signature', 'Not valid'], ...recordLines]}>
+      lines={outcome.mismatch ? [['Signature', 'Valid'], ['Trusted company', `Not signed by ${outcome.mismatch}'s key`], ...(TRUST_KIND[outcome.trust.status] === 'bad' ? [['Key trust', <TrustLine trust={outcome.trust} />]] : []), ...recordLines] : outcome.verified ? [['Signature', 'Valid'], ...(outcome.caseView ? [['Case completeness', outcome.caseView.summary]] : []), [outcome.proofReport ? 'Signer trust' : 'Key trust', <TrustLine trust={outcome.trust} />], [outcome.proofReport ? 'File integrity' : 'Files', <span className="mono-values">{countsLine(comparison.items, comparison.extras)}</span>], ['Receipt coverage', 'All items covered'], ...(registryLine ? [['Registry', registryLine.value]] : []), ...recordLines] : [['Signature', 'Not valid'], ...recordLines]}>
       {outcome.verified && <>
         {outcome.proofReport && <dl className="verdict-lines">
           <div><dt>Case ID</dt><dd>{outcome.proofReport.caseId}</dd></div>
+          {outcome.caseView && <>
+            <div><dt>Case type</dt><dd>Inspection support</dd></div>
+            <div><dt>Software build · operator reported</dt><dd>{outcome.proofReport.softwareBuild}</dd></div>
+            <div><dt>Observed behavior · operator reported</dt><dd>{outcome.proofReport.observedBehavior}</dd></div>
+          </>}
         </dl>}
+        {outcome.caseView && <section className="support-status" aria-labelledby="support-status-title">
+          <h3 id="support-status-title">Case completeness</h3>
+          <ul>{outcome.caseView.roles.map((role) => <li key={role.role} className={`support-${role.status}`}><strong>{role.label}:</strong> {role.text}{role.instruction && <span className="manifest-note">{role.instruction}</span>}</li>)}</ul>
+          {outcome.caseView.inspection && <><p>{outcome.caseView.inspection.text}</p>
+            {outcome.caseView.inspection.shown && outcome.caseView.inspection.findings.length > 0 && <ul aria-label="Inspection findings">{outcome.caseView.inspection.findings.map((f, i) => <li key={i}>{f.kind} at byte {f.offset}</li>)}</ul>}</>}
+        </section>}
         <TimeFields fields={report.fields} />
         <CompareTable rows={rows} label="Files compared with the list" />
         {comparison.items.some((item) => item.status === 'missing' && !item.name) && <p className="field-hint">Files sealed without a name can only match or be missing.</p>}

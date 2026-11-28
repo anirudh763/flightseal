@@ -15,7 +15,9 @@ const INSPECTION_SCHEMA = 'hashwing.capture-inspection.v1';
 const FINDING_KINDS = new Set(['crc', 'unsupported', 'reject', 'gap', 'duplicate', 'reorder']);
 const CAPTURE_LIMIT = 16 * 1024 * 1024; // mavlink/inspect.mjs CAPTURE_LIMIT
 const COUNT_MAX = 2 ** 31 - 1;
-const CONTROL = /[\u0000-\u001f\u007f-\u009f]/;
+// Control characters, plus invisible bidi controls and line/paragraph separators that could reorder or split
+// operator text a reviewer reads.
+const CONTROL = /[\u0000-\u001f\u007f-\u009f\u061c\u200b-\u200f\u2028-\u202e\u2066-\u2069\ufeff]/;
 const LONE_SURROGATE = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/;
 const HEX64 = /^[0-9a-f]{64}$/;
 const ISO = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/;
@@ -85,12 +87,12 @@ export function makeSupportCaseReport({ caseId, flightEnded = null, sealedAt, so
 }
 
 /**
- * The recipient side, after the report digest matched the signed manifest. textOrNull: the report decoded as strict
- * UTF-8, or null when it is not valid UTF-8. manifest: the verified manifest, whose last item is the report.
+ * The recipient side, after the report digest matched the signed manifest. bytes: the signed report bytes, or null
+ * when they are not valid UTF-8. manifest: the verified manifest, whose last item is the report.
  */
-export function validateSupportCase(value, textOrNull, manifest) {
+export function validateSupportCase(value, bytes, manifest) {
   const fail = (why) => { throw new Error(`The signed case details are not valid (${why}). Request a new proof ZIP.`); };
-  if (textOrNull === null) fail('not UTF-8');
+  if (bytes === null) fail('not UTF-8');
   if (!value || typeof value !== 'object' || Array.isArray(value)) fail('not an object');
   const originals = manifest.items.slice(0, -1);
   let artifacts, inspection = null;
@@ -120,7 +122,8 @@ export function validateSupportCase(value, textOrNull, manifest) {
     fail('field bounds');
   }
   const normal = canonical({ ...value, artifacts, inspection });
-  if (serialise(normal) !== textOrNull) fail('not in canonical form');
+  const expected = new TextEncoder().encode(serialise(normal)); // bytes, not decoded text: a decoder would drop a BOM
+  if (expected.length !== bytes.length || expected.some((b, i) => b !== bytes[i])) fail('not in canonical form');
   return normal;
 }
 

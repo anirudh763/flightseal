@@ -63,6 +63,8 @@ test('malformed UTF-8, duplicate keys, extra fields and unknown versions are rej
     const r = await resigned(manifest, text);
     await assert.rejects(readSignedReport(r.report, r.manifest), /signed (case details|report format)/);
   }
+  const bom = await resigned(manifest, new Uint8Array([0xef, 0xbb, 0xbf, ...new TextEncoder().encode(good)]));
+  await assert.rejects(readSignedReport(bom.report, bom.manifest), /signed case details/);
   const bad = new Uint8Array([...new TextEncoder().encode(good.slice(0, 40)), 0xff, ...new TextEncoder().encode(good.slice(40))]);
   const r = await resigned(manifest, bad);
   await assert.rejects(readSignedReport(r.report, r.manifest), /signed case details/);
@@ -94,7 +96,7 @@ test('inspection findings bind to the source capture digest and drop tracks', as
 });
 
 test('bounded text: empty, too long, control characters and lone surrogates are refused', () => {
-  for (const patch of [{ softwareBuild: '' }, { softwareBuild: 'x'.repeat(121) }, { observedBehavior: 'a\u0007b' }, { observedBehavior: ' padded' }, { observedBehavior: 'a\uD800' },
+  for (const patch of [{ softwareBuild: '' }, { softwareBuild: 'x'.repeat(121) }, { observedBehavior: 'a\u0007b' }, { observedBehavior: ' padded' }, { observedBehavior: 'a\uD800' }, { observedBehavior: 'safe \u202Etxt.exe' }, { softwareBuild: 'v1\u2028v2' },
     { roles: [{ state: 'missing' }, { state: 'unavailable', reason: '' }, { state: 'missing' }] }, { roles: [{ state: 'missing' }, { state: 'unavailable', reason: 'r'.repeat(201) }, { state: 'missing' }] }]) {
     assert.throws(() => makeSupportCaseReport({ ...base, ...patch }), Error, JSON.stringify(patch));
   }

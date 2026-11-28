@@ -40,7 +40,7 @@ export async function readSignedReport(report, manifest) {
   let value;
   try { value = JSON.parse(strict ?? new TextDecoder().decode(bytes)); }
   catch { throw new Error('The signed report cannot be read. Request a new proof ZIP.'); }
-  if (value?.format === SUPPORT_FORMAT) return validateSupportCase(value, strict, manifest);
+  if (value?.format === SUPPORT_FORMAT) return validateSupportCase(value, strict === null ? null : bytes, manifest);
   if (value?.format !== 'hashwing-proof-v1' || !validCaseId(value.caseId) ||
       (value.flightEnded !== null && !isoTime(value.flightEnded)) || !isoTime(value.sealedAt)) {
     throw new Error('The signed report format is unsupported. Request a new proof ZIP.');
