@@ -27,13 +27,13 @@ Folder: [2026-11-28-linux-ci-80ab5ff/](2026-11-28-linux-ci-80ab5ff/)
 the device to flush its write cache, so the "every record" rows measure the cost of the system calls on this VM,
 not durable writes. This is a performance measurement only. It does not show that any record survives power loss.
 
-**Variation.** Append throughput varied by up to about ±25% between trials on the shared runner (for example
-FlightSeal at 1000-record batches: 331,375 to 514,447 records/s). Read the medians as rough figures, not precise
-ratios.
+**Variation.** Append throughput on the shared runner varied between trials by up to about 40% from the median
+(FlightSeal at 1000-record batches: 331,375 to 514,447 records/s, median 363,732; SQLite: 125,677 to 266,552,
+median 214,682). Read the medians as rough figures, not precise ratios.
 
-## Before 2026-11-28 — one cloud VM (historical)
+## First published 2026-11-10 — one cloud VM (historical)
 
-The table that the README showed until this run was measured with `fseal-bench records.tsv <dir> 5` on the same
+The table that the README showed from 2026-11-10 (commit 540236c) until this run was measured with `fseal-bench records.tsv <dir> 5` on the same
 64,542-record PX4 conversion, on an Intel Xeon @ 2.10 GHz, 2 vCPUs, ext4 on a cloud VM disk, SQLite 3.45.1. Its raw
-output, commit, compiler, mount options and date were not committed, so it cannot be reproduced or checked from this
+output, commit, compiler, mount options and measurement date were not committed, so it cannot be reproduced or checked from this
 repository. It is kept in the README only as a labelled historical figure.
