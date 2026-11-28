@@ -37,7 +37,8 @@ Each artifact is one of:
 An included role names a manifest item by its signed number and digest, never by file name. File names are only
 display labels and may be absent (names are off by default). One item can fill at most one role. The reserved report
 item can never fill a role. Two selected originals with the same name are distinct items, so each role still points
-at exactly one of them. A case with missing or unavailable roles can be sealed: incompleteness is recorded, not
+at exactly one of them. On Verify, exact copies pair first and a changed same-name copy is never guessed onto one
+item; in a list sealed entirely without names (the default) same-name files pair by size and digest. A case with missing or unavailable roles can be sealed: incompleteness is recorded, not
 blocked.
 
 `inspection` (only when the operator packaged a MAVLink inspection) holds `schema`

@@ -21,7 +21,7 @@ window) as the recipient.
    `inspection-note.txt` from `docs/trial/hw-trial-001/operator/`. Enter case ID `HW-TRIAL-001` and tick
    **Inspection support case**. Enter a software build such as `PX4 v1.15.2 (synthetic)` and an observed behavior
    such as `Unexpected landing during a roof pass`. Set **Flight export** to `1. flight.tlog` and **Operator note**
-   to `2. inspection-note.txt`. Leave **Debug log** as Unavailable with the reason `Overwritten on the next flight`.
+   to `2. inspection-note.txt`. Set **Debug log** to Unavailable and enter the reason `Overwritten on the next flight`.
    Under More options, tick **Include file names**. Press **Seal the list**, then **Download proof bundle**.
 2. **Switch (5 s).** Open the fresh recipient profile at `#/app/verify`. Nothing from the sender's profile (keys,
    trusted list, drafts) is present there.

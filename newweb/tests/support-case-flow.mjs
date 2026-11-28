@@ -216,6 +216,17 @@ try {
     assert.deepEqual(one.statuses, ['Matches', 'Missing', 'Missing', 'Not in the list']);
   });
 
+  await check('default (names off): two same-name originals seal and verify together without empty labels', async () => {
+    const page = await openSeal(sender);
+    await fillCase(page, { files: [flight, photoA, photoB], caseId: 'HW-SUPPORT-012', names: false, roles: { 'flight-export': '1. flight.tlog', 'debug-log': '2. photo.jpg', 'operator-note': '3. photo.jpg' } });
+    const zip = await sealAndSave(page, 'unnamed.hashwing.zip');
+    const r = await verify(recipient.page, zip, [flight, photoB, photoA]);
+    assert.deepEqual(r.statuses, ['Matches', 'Matches', 'Matches']);
+    assert.match(r.text, /Complete: 3 of 3/);
+    for (const line of r.roles) assert.doesNotMatch(line, /\(\)|undefined|null/, line);
+    assert.match(r.roles[1], /Debug log: Delivered · matches item 2/);
+  });
+
   await check('recipient: substituted report, swapped receipt and hostile ZIPs are refused before any comparison', async () => {
     const page = recipient.page;
     const full = await openProofBundle(zipBytes(fullZip));
