@@ -207,13 +207,15 @@ export function countsLine(items = [], extras = []) {
  * ponytail: matches by name only; folder picks (relative paths) are not offered, add path keys if they are.
  */
 export function pairFiles(manifest, locals) {
-  // Two chosen files may share a name only when the list has at least that many items with that name.
+  // Two chosen files may share a name only when the list has room for both: items with that name, or items sealed
+  // without a name (those pair by size and digest, so a shared file name doesn't matter to them).
+  const unnamed = manifest.items.filter((item) => !item.name).length;
   const listed = new Map();
   for (const item of manifest.items) if (item.name) { const base = item.name.split('/').pop(); listed.set(base, (listed.get(base) || 0) + 1); }
   const seen = new Map();
   for (const local of locals) {
     seen.set(local.name, (seen.get(local.name) || 0) + 1);
-    if (seen.get(local.name) > Math.max(1, listed.get(local.name) || 0)) throw new Error(`Two chosen files have the same path: ${local.name}. Choose one.`);
+    if (seen.get(local.name) > Math.max(1, (listed.get(local.name) || 0) + unnamed)) throw new Error(`Two chosen files have the same path: ${local.name}. Choose one.`);
   }
   const folders = new Map();
   for (const item of manifest.items) {

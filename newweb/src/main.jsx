@@ -2763,7 +2763,7 @@ function ManifestSeal({ hidden, output, setOutput, carry, common, jobRef, signin
         <label className="field-label" htmlFor={`support-role-${role.key}`}>{role.label}</label>
         <select id={`support-role-${role.key}`} value={roles[r].file} disabled={busy} onChange={(e) => setRole(r, { file: e.target.value })}>
           <option value="">Not included</option>
-          {files.map((file, index) => (file === carry?.files?.[1] ? null : <option key={index} value={String(index)}>{`${index + 1}. ${file.name}`}</option>))}
+          {files.map((file, index) => (file === carry?.files?.[1] ? null : <option key={index} value={String(index)}>{`${index + 1 - (carry?.files?.[1] && files.indexOf(carry.files[1]) >= 0 && index > files.indexOf(carry.files[1]) ? 1 : 0)}. ${file.name}`}</option>))}
         </select>
         {roles[r].file === '' && <fieldset className="support-absent">
           <legend className="visually-hidden">{role.label}: why it isn't included</legend>

@@ -75,14 +75,14 @@ test('invalid item references are rejected: wrong digest, the report item, out o
   const good = await bytesOf((await sealed()).report);
   for (const [from, to] of [[`"sha256": "${sha('a')}"`, `"sha256": "${sha('b')}"`], ['"item": 1', '"item": 4'], ['"item": 1', '"item": 0'], ['"item": 1', '"item": 1.5']]) {
     const r = await resigned(manifest, good.replace(from, to));
-    await assert.rejects(readSignedReport(r.report, r.manifest), /signed case details/);
+    await assert.rejects(readSignedReport(r.report, r.manifest), /signed case details are not valid \(item reference\)/);
   }
 });
 
 test('v1 reports are still accepted unchanged', async () => {
   const report = makeProofReport({ caseId: 'CLAIM-123', flightEnded: null, sealedAt });
   const item = await proofReportItem(report);
-  assert.equal((await readSignedReport(report, { items: [{ ...item, bytes: 1 }, item] })).format, 'hashwing-proof-v1');
+  assert.deepEqual(await readSignedReport(report, { items: [{ ...item, bytes: 1 }, item] }), JSON.parse(await report.text()));
 });
 
 test('inspection findings bind to the source capture digest and drop tracks', async () => {
@@ -98,7 +98,7 @@ test('inspection findings bind to the source capture digest and drop tracks', as
 test('bounded text: empty, too long, control characters and lone surrogates are refused', () => {
   for (const patch of [{ softwareBuild: '' }, { softwareBuild: 'x'.repeat(121) }, { observedBehavior: 'a\u0007b' }, { observedBehavior: ' padded' }, { observedBehavior: 'a\uD800' }, { observedBehavior: 'safe \u202Etxt.exe' }, { softwareBuild: 'v1\u2028v2' },
     { roles: [{ state: 'missing' }, { state: 'unavailable', reason: '' }, { state: 'missing' }] }, { roles: [{ state: 'missing' }, { state: 'unavailable', reason: 'r'.repeat(201) }, { state: 'missing' }] }]) {
-    assert.throws(() => makeSupportCaseReport({ ...base, ...patch }), Error, JSON.stringify(patch));
+    assert.throws(() => makeSupportCaseReport({ ...base, ...patch }), /must be 1–\d+ bytes of plain text/, JSON.stringify(patch));
   }
 });
 
@@ -129,6 +129,12 @@ test('pairing: two chosen files sharing a name each find their own sealed item',
   const result = pairFiles(manifest, [{ name: 'photo.jpg', bytes: 30, sha256: sha('c') }, { name: 'photo.jpg', bytes: 20, sha256: sha('b') }]);
   assert.deepEqual(result.items.map((i) => i.status), ['missing', 'match', 'match']);
   assert.deepEqual([result.items[1].local, result.items[2].local], [1, 0]);
+});
+
+test('pairing: same-name files sealed without names (the default) can be checked together', () => {
+  const manifest = { items: [{ id: 1, bytes: 20, sha256: sha('b'), name: '' }, { id: 2, bytes: 30, sha256: sha('c'), name: '' }] };
+  const result = pairFiles(manifest, [{ name: 'photo.jpg', bytes: 30, sha256: sha('c') }, { name: 'photo.jpg', bytes: 20, sha256: sha('b') }]);
+  assert.deepEqual(result.items.map((i) => i.status), ['match', 'match']);
 });
 
 test('pairing never guesses which same-name item a changed copy belongs to', () => {
