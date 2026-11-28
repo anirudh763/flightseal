@@ -5,9 +5,13 @@
   "buildCommand": "",
   "outputDirectory": "docs",
   "redirects": [
-    { "source": "/", "destination": "/flightseal/console/", "permanent": false }
+    { "source": "/", "destination": "/flightseal/console/", "permanent": false },
+    { "source": "/flightseal", "destination": "/flightseal/", "permanent": true },
+    { "source": "/flightseal/console", "destination": "/flightseal/console/", "permanent": true }
   ],
   "rewrites": [
+    { "source": "/flightseal/", "destination": "/index.html" },
+    { "source": "/flightseal/console/", "destination": "/console/index.html" },
     { "source": "/flightseal/:path*", "destination": "/:path*" }
   ],
   "headers": [
