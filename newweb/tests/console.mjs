@@ -61,10 +61,15 @@ async function clickNav(page, name) {
   await link.click();
 }
 async function route(page, screen) {
+  const heading = ({ sandbox: 'Samples', verify: 'Verify', records: 'Records', receipts: 'Receipts', video: 'Video', help: 'Trust' })[screen];
+  const before = await page.evaluate(() => document.querySelector('.commandbar h1')?.id || null);
   await page.evaluate((s) => { location.hash = `/app/${s}`; }, screen);
   await page.waitForFunction((s) => location.hash === `#/app/${s}`, screen);
-  const heading = ({ sandbox: 'Samples', verify: 'Verify', records: 'Records', receipts: 'Receipts', video: 'Video', help: 'Trust' })[screen];
   await page.waitForFunction((expected) => document.querySelector('.commandbar h1')?.textContent === expected, heading);
+  // Changing screens moves focus to the new page heading one animation frame later (an alias such as #/sandbox to
+  // #/app/sandbox keeps the screen and moves nothing). Wait for that move, or it can land after the next step and
+  // steal focus from whatever the test just focused.
+  if (before && before !== `page-${screen}`) await page.waitForFunction((s) => document.activeElement?.id === `page-${s}`, screen);
 }
 function littleEndian(value, width) {
   const bytes = Buffer.alloc(width);

@@ -1,0 +1,22 @@
+# Vercel serves the committed docs/ build (vercel.json outputDirectory); nothing else needs uploading.
+.claude/
+.vibe-wise/
+_bmad/
+_bmad-output/
+.vercel/
+/tests/
+/newweb/tests/
+/newweb/node_modules/
+/newweb/.test-artifacts/
+/tests/web/node_modules/
+.test-artifacts/
+/build/
+/build-asan/
+/build-release/
+/dist/
+/artifacts/
+demo-out/
+__pycache__/
+.pytest_cache/
+.env
+.env.*
