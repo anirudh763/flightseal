@@ -73,9 +73,9 @@ changed copy guess: [ 'missing', 'bytes-differ', 'missing' ]
 
 **Fix.** Named items now take a same-name file with the exact size and digest first. A leftover pairs as Bytes differ
 only when exactly one item and one file with that name remain. Otherwise the items are marked ambiguous, and the
-headline is "Files differ or are missing" (`newweb/src/recipient-trust.mjs:234`).
+headline is "Files differ or are missing" (`newweb/src/recipient-trust.mjs:236`).
 
-**Tests.** `newweb/tests/support-case.test.mjs:127` and `:134` cover pairing at the unit level, and the browser flow
+**Tests.** `newweb/tests/support-case.test.mjs:127`, `:134` and `:140` cover pairing at the unit level, and the browser flow
 `newweb/tests/support-case-flow.mjs` ("two delivered files sharing a name …") covers it end to end.
 
 ## For Accendero: the failure, the fix and the test
