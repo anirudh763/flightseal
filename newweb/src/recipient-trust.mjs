@@ -163,7 +163,7 @@ export function verdict({ signed, reason = '', trust, items = [], extras = [], c
   const missing = count('missing');
   // Items sealed without a name pair only by size and SHA-256, so a changed copy reads as missing plus a file not in
   // the list. HashWing doesn't guess which chosen file was meant to be which item (AC-55).
-  if (extras.length && items.some((item) => item.status === 'missing' && !item.name)) return { key: 'differ-or-missing', headline: 'Files differ or are missing', kind: 'warn', sentence: `${extras.length === 1 ? "1 file you chose doesn't" : `${extras.length} files you chose don't`} match any item in the list. They may be changed copies or files that weren't sealed.`, next: { text: 'Ask for the original files', action: null } };
+  if (extras.length && items.some((item) => item.status === 'missing' && (!item.name || item.ambiguous))) return { key: 'differ-or-missing', headline: 'Files differ or are missing', kind: 'warn', sentence: `${extras.length === 1 ? "1 file you chose doesn't" : `${extras.length} files you chose don't`} match any item in the list. They may be changed copies or files that weren't sealed.`, next: { text: 'Ask for the original files', action: null } };
   if (missing || (coverage && Number(coverage.covered) < Number(coverage.total))) return { key: 'incomplete', headline: 'Incomplete', kind: 'warn', sentence: missing ? `${count('match')} of ${plural(items.length, 'file was', 'files were')} checked. A file that is missing can't be checked.` : `Receipts cover ${coverage.covered} of ${coverage.total} items.`, next: { text: 'Add the missing originals', action: missing ? 'originals' : null } };
   if (extras.length) return { key: 'not-in-list', headline: NOT_IN_LIST, kind: 'warn', sentence: `Every listed file matches. ${extras.length === 1 ? "1 other file you chose isn't in the list and was not checked." : `${extras.length} other files you chose aren't in the list and were not checked.`}`, next: { text: "Remove files that aren't in the list", action: 'originals' } };
   if (VERIFIED_NEEDS_TRUSTED_KEY && status !== 'trusted') return { key: 'signer-not-confirmed', headline: 'Files match · signer not confirmed', kind: 'warn', sentence: "The files match what was sealed, but you haven't confirmed who sealed them.", next: { text: "Confirm the company's fingerprint on Trust", action: 'trust' } };
@@ -206,8 +206,14 @@ export function countsLine(items = [], extras = []) {
  * ponytail: matches by name only; folder picks (relative paths) are not offered, add path keys if they are.
  */
 export function pairFiles(manifest, locals) {
-  const seen = new Set();
-  for (const local of locals) { if (seen.has(local.name)) throw new Error(`Two chosen files have the same path: ${local.name}. Choose one.`); seen.add(local.name); }
+  // Two chosen files may share a name only when the list has at least that many items with that name.
+  const listed = new Map();
+  for (const item of manifest.items) if (item.name) { const base = item.name.split('/').pop(); listed.set(base, (listed.get(base) || 0) + 1); }
+  const seen = new Map();
+  for (const local of locals) {
+    seen.set(local.name, (seen.get(local.name) || 0) + 1);
+    if (seen.get(local.name) > Math.max(1, listed.get(local.name) || 0)) throw new Error(`Two chosen files have the same path: ${local.name}. Choose one.`);
+  }
   const folders = new Map();
   for (const item of manifest.items) {
     if (!item.name) continue;
@@ -223,7 +229,17 @@ export function pairFiles(manifest, locals) {
     used.add(index); item.local = index;
     item.status = locals[index].bytes === item.bytes && locals[index].sha256 === item.sha256 ? 'match' : 'bytes-differ';
   };
-  for (const item of items) if (item.name) take(item, (local) => local.name === item.name.split('/').pop());
+  const base = (item) => item.name.split('/').pop();
+  // Exact copies first, so same-name originals each find their own bytes. A remaining same-name file pairs as a
+  // changed copy only when exactly one item and one file with that name are left; otherwise HashWing doesn't guess.
+  for (const item of items) if (item.name) take(item, (local) => local.name === base(item) && local.bytes === item.bytes && local.sha256 === item.sha256);
+  for (const item of items) {
+    if (!item.name || item.status !== null) continue;
+    const left = items.filter((other) => other.name && other.status === null && base(other) === base(item)).length;
+    const files = locals.filter((local, i) => !used.has(i) && local.name === base(item)).length;
+    if (left === 1) take(item, (local) => local.name === base(item));
+    else if (files) item.ambiguous = true;
+  }
   for (const item of items) if (!item.name) take(item, (local) => local.bytes === item.bytes && local.sha256 === item.sha256);
   for (const item of items) if (item.status === null) item.status = 'missing';
   const extras = locals.flatMap((local, index) => used.has(index) ? [] : [{ local: index, name: local.name, bytes: local.bytes, sha256: local.sha256, status: 'not-in-manifest' }]);
