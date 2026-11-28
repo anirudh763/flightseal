@@ -24,6 +24,14 @@
       ]
     },
     {
+      "source": "/flightseal/console/assets/(.*)",
+      "headers": [{ "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }]
+    },
+    {
+      "source": "/flightseal/console/assets/(.*)\\.tlog",
+      "headers": [{ "key": "Content-Disposition", "value": "attachment" }]
+    },
+    {
       "source": "/(.*)\\.wasm",
       "headers": [{ "key": "Content-Type", "value": "application/wasm" }]
     }
