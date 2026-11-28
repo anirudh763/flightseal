@@ -1,0 +1,14 @@
+Environment: AMD EPYC 9V45 96-Core Processor, 4 CPUs, Linux 7.0.0-1020-azure, filesystem magic 0xef53, SQLite 3.46.1
+Input: 64542 records, 26680005 payload bytes (mean 413 B). Median of 1 runs.
+
+| system | durable every | records | records/s | MB/s of payload | file size |
+|---|---|---|---|---|---|
+| plain append (CRC only) | 1000 records | 64542 | 525967 | 217.4 | 27.7 MB |
+| FlightSeal | 1000 records | 64542 | 331375 | 137.0 | 30.3 MB |
+| SQLite WAL, synchronous=FULL | 1000 records | 64542 | 209936 | 86.8 | 30.4 MB |
+| plain append (CRC only) | record | 5000 | 4211 | 2.5 | 3.1 MB |
+| FlightSeal | record | 5000 | 4464 | 2.7 | 3.3 MB |
+| SQLite WAL, synchronous=FULL | record | 5000 | 7795 | 4.7 | 3.6 MB |
+
+Verify all 64542 records (checksums, sequence, SHA-256 chain): 84.6 ms median
+Recover after a torn final record (scan + trim + fsync): 294.9 ms median

@@ -1,0 +1,24 @@
+cmake -S /home/runner/work/flightseal/flightseal -B /home/runner/work/flightseal/flightseal/build-release -DCMAKE_BUILD_TYPE=Release -DFSEAL_SANITIZE=OFF -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
+cmake --build /home/runner/work/flightseal/flightseal/build-release -j --target fseal-cli fseal-bench
+python3 /home/runner/work/flightseal/flightseal/tools/fetch_sample.py /home/runner/work/flightseal/flightseal/bench-out/sample
+python3 /home/runner/work/flightseal/flightseal/tools/ulog_to_records.py /home/runner/work/flightseal/flightseal/bench-out/sample/px4-sample.ulg
+/home/runner/work/flightseal/flightseal/build-release/fseal-bench /home/runner/work/flightseal/flightseal/bench-out/records.tsv /tmp/tmp.6c4wrRz21q 1
+/home/runner/work/flightseal/flightseal/build-release/fseal keygen /tmp/tmp.6c4wrRz21q/key.pem
+/home/runner/work/flightseal/flightseal/build-release/fseal append /tmp/tmp.6c4wrRz21q/px4.fseal --key /tmp/tmp.6c4wrRz21q/key.pem --receipts /tmp/tmp.6c4wrRz21q/px4.receipts
+python3 - /home/runner/work/flightseal/flightseal/build-release/fseal verify /tmp/tmp.6c4wrRz21q/px4.fseal --receipts /tmp/tmp.6c4wrRz21q/px4.receipts --pubkey c54da3e8428aec95e909b01b156eaa67b0176e927547272f1bbc024e0516a16c
+/home/runner/work/flightseal/flightseal/build-release/fseal-bench /home/runner/work/flightseal/flightseal/bench-out/records.tsv /tmp/tmp.eifGnjjCsp 1
+/home/runner/work/flightseal/flightseal/build-release/fseal keygen /tmp/tmp.eifGnjjCsp/key.pem
+/home/runner/work/flightseal/flightseal/build-release/fseal append /tmp/tmp.eifGnjjCsp/px4.fseal --key /tmp/tmp.eifGnjjCsp/key.pem --receipts /tmp/tmp.eifGnjjCsp/px4.receipts
+python3 - /home/runner/work/flightseal/flightseal/build-release/fseal verify /tmp/tmp.eifGnjjCsp/px4.fseal --receipts /tmp/tmp.eifGnjjCsp/px4.receipts --pubkey d80f076db562f0db781b4bdbd480289335da936fa24d2ff70dc5c43734154522
+/home/runner/work/flightseal/flightseal/build-release/fseal-bench /home/runner/work/flightseal/flightseal/bench-out/records.tsv /tmp/tmp.SKv6YFmu58 1
+/home/runner/work/flightseal/flightseal/build-release/fseal keygen /tmp/tmp.SKv6YFmu58/key.pem
+/home/runner/work/flightseal/flightseal/build-release/fseal append /tmp/tmp.SKv6YFmu58/px4.fseal --key /tmp/tmp.SKv6YFmu58/key.pem --receipts /tmp/tmp.SKv6YFmu58/px4.receipts
+python3 - /home/runner/work/flightseal/flightseal/build-release/fseal verify /tmp/tmp.SKv6YFmu58/px4.fseal --receipts /tmp/tmp.SKv6YFmu58/px4.receipts --pubkey 204c935a820b499c782d8da6dfbd50e90cae24052e82c36b60cb74ad7800021f
+/home/runner/work/flightseal/flightseal/build-release/fseal-bench /home/runner/work/flightseal/flightseal/bench-out/records.tsv /tmp/tmp.UEtZZLhYLK 1
+/home/runner/work/flightseal/flightseal/build-release/fseal keygen /tmp/tmp.UEtZZLhYLK/key.pem
+/home/runner/work/flightseal/flightseal/build-release/fseal append /tmp/tmp.UEtZZLhYLK/px4.fseal --key /tmp/tmp.UEtZZLhYLK/key.pem --receipts /tmp/tmp.UEtZZLhYLK/px4.receipts
+python3 - /home/runner/work/flightseal/flightseal/build-release/fseal verify /tmp/tmp.UEtZZLhYLK/px4.fseal --receipts /tmp/tmp.UEtZZLhYLK/px4.receipts --pubkey 044245bfb364169d320d1b46a59efb29bb370c01a0563081a91f4c32c67f0316
+/home/runner/work/flightseal/flightseal/build-release/fseal-bench /home/runner/work/flightseal/flightseal/bench-out/records.tsv /tmp/tmp.QbJdUGReQF 1
+/home/runner/work/flightseal/flightseal/build-release/fseal keygen /tmp/tmp.QbJdUGReQF/key.pem
+/home/runner/work/flightseal/flightseal/build-release/fseal append /tmp/tmp.QbJdUGReQF/px4.fseal --key /tmp/tmp.QbJdUGReQF/key.pem --receipts /tmp/tmp.QbJdUGReQF/px4.receipts
+python3 - /home/runner/work/flightseal/flightseal/build-release/fseal verify /tmp/tmp.QbJdUGReQF/px4.fseal --receipts /tmp/tmp.QbJdUGReQF/px4.receipts --pubkey 3c3cf2b956a1832679499d0cde5f6939a0a7b57ac001bcd8308dbcbd36b8e10f

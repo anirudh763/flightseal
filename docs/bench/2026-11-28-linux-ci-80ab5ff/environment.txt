@@ -1,0 +1,12 @@
+tested_commit: 80ab5ffd9d696784d1fa7e1dfe1be598273b92af
+run_date_utc: 2026-11-28T19:30:29Z
+ci_run_url: https://github.com/anirudh763/flightseal/actions/runs/46181484509/attempts/1
+os: Linux 7.0.0-1020-azure x86_64
+distro: Ubuntu 26.04.1 LTS
+cpu: AMD EPYC 9V45 96-Core Processor
+cores_online: 4
+compiler: /usr/bin/c++ | c++ (Ubuntu 15.2.0-16ubuntu1) 15.2.0
+cmake: cmake version 4.5.1
+build_type: Release
+bench_compile_command: /usr/bin/c++  -I/home/runner/work/flightseal/flightseal/src -O3 -DNDEBUG -std=gnu++17 -fPIE -Wall -Wextra -Wpedantic -fstack-protector-strong -o CMakeFiles/fseal-bench.dir/bench/bench.cpp.o -c /home/runner/work/flightseal/flightseal/bench/bench.cpp
+durability: fseal-bench fsync (FlightSeal, plain) / COMMIT with SQLite WAL synchronous=FULL, every 1000 records and every record (5000-record subset); fseal append default batch sync. Plain fsync only, no F_FULLFSYNC.
