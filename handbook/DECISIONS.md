@@ -70,7 +70,7 @@ The earlier `scan` loaded the whole file. Native and C++ WebAssembly verificatio
 with explicit input limits; browser files are read-only in a disposable worker. The compiled Wasm module is about
 1.8 MB. Native and Node evidence covers a 500 MiB input; the browser run is pending, so this is not a browser
 capacity claim. The browser heap cap is 256 MiB and the input limit 500 MiB. **Rejected:** undocumented whole-file
-buffering. Sandbox sealing is not durable on-drone signing; its private key is ephemeral. See [Wasm notes](wasm/README.md)
+buffering. Sandbox sealing is not durable on-drone signing; its private key is ephemeral. See [Wasm notes](../wasm/README.md)
 and [architecture/readiness](ARCHITECTURE.md).
 
 ### 15. Receipts not validly signed by the trusted key are UNVERIFIED, not TAMPERED
