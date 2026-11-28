@@ -341,8 +341,11 @@ public PX4 sample converted to 64,542 records (mean payload 413 bytes). Median o
 
 - `fseal verify` of the whole sealed flight with its 65 receipts and the trusted key, end to end: **93 ms**.
   Scanning all records inside the benchmark: 87 ms. Recovering after a torn final record (scan, trim, `fsync`): 315 ms.
-- The SQLite rows are a like-for-like comparison: same records, same process, same batch or per-record flush points.
-  Append throughput on the shared runner varied between trials by up to about 40% from the median, so treat the
+- The SQLite rows use the same records, the same process and the same commit points (every 1,000 records or every
+  record), each made durable by that system's own mechanism. The calls differ: plain append and FlightSeal call `fsync`
+  on a file that grows, while SQLite syncs its WAL through its own layer, may use `fdatasync`, and reuses WAL space
+  after checkpoints, which is one likely reason it is faster per record here.
+- Append throughput on the shared runner varied between trials by up to about 40% from the median, so treat the
   ratios as rough.
 - **This is a speed measurement, not proof of durability.** The runner's disk was mounted with `nobarrier`, so
   `fsync` there did not make the device flush its write cache, and the per-record rows show system-call cost on a VM.
