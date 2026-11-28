@@ -1,0 +1,2 @@
+workdir: /tmp/tmp.QbJdUGReQF
+ext4 rw,relatime,discard,journal_async_commit,nobarrier,errors=remount-ro,commit=30,data=writeback /dev/nvme0n1p1

@@ -1,5 +1,29 @@
 # HashWing
 
+HashWing seals a drone flight log so that a later edit, deletion or reordering of its records is detected, and lets
+someone else check it in their own browser without uploading anything. It chains every record with SHA-256 and issues
+Ed25519-signed receipts for a second party to keep; it does not prove the data was true before sealing.
+
+**Names.** HashWing is the product and its web console. FlightSeal is this repository, the `fseal` command-line tool
+and the `FLTSEAL1` file format.
+
+**Live demo:** [anirudh763.github.io/flightseal](https://anirudh763.github.io/flightseal/) (static and browser-only).
+
+**Run it locally** with Node.js (checked with Node 24); this serves the committed console build:
+
+```sh
+node tests/web/serve.mjs 4173 /flightseal   # then open http://127.0.0.1:4173/flightseal/console/
+```
+
+![HashWing console at 1440 px wide, offering Seal files, Verify files and Try a sample](docs/assets/hashwing-console-1440.png)
+
+**Who keeps the receipts.** Receipts are exported as local files. The protection depends on the recipient or another
+third party keeping their own copy, apart from whoever holds the log. The public demo has no deployed registry. A
+receipt check shows that the log matches what was signed by the key used for the check; whether that key belongs to a
+particular pilot or company depends on how you came to trust it.
+
+![ci](https://github.com/anirudh763/flightseal/actions/workflows/ci.yml/badge.svg)
+
 Flight-log reviews need a way to spot changes after a log is collected. HashWing checks sealed records and independently retained signed receipts, with file processing kept on the reviewer’s device. It helps reviewers identify the first detected inconsistency; it does not establish sensor truth, operator identity or events before sealing.
 
 ## Local product routes (2026-11-15)
@@ -52,8 +76,6 @@ Local flight-log integrity, verified in your browser. The repository and `fseal`
 **A post-download seal and reference file format for drone flight logs: edit, delete or reorder one record and
 verification fails when checked against receipts held elsewhere.**
 
-![ci](https://github.com/anirudh763/flightseal/actions/workflows/ci.yml/badge.svg)
-
 Status: public beta (0.1.0), maintained by one student on a best-effort basis. To report a way to fool verification,
 see [SECURITY.md](SECURITY.md), which also lists what is in and out of scope; contributions:
 [CONTRIBUTING.md](CONTRIBUTING.md).
@@ -99,7 +121,7 @@ This proves the file is unchanged *since sealing*, not what happened before, and
 someone else at sealing time. Whole-file sealing uses ordinary `FLTSEAL1` records (a manifest line, then base64
 chunks; [docs/rawfile.js](docs/rawfile.js)), so every existing verifier checks it. Tested on the public PX4 sample
 flight and, in Node, on a 45 MiB file through the native bridge; in headless Chrome on one Mac a 45 MiB file sealed
-in about 15 s and checked and restored in about 2 s. No pilot or insurer has used it yet.
+in about 15 s and checked and restored in about 2 s (a one-off local timing; its raw output is not committed). No pilot or insurer has used it yet.
 
 ## See it work
 
@@ -300,24 +322,45 @@ validly signed by the key you trust, so they prove nothing either way).
 
 ## Results
 
-Measured with `build-release/fseal-bench records.tsv <dir> 5` on the PX4 flight above (64,542 records, mean payload
-413 bytes), median of 5 runs. Environment: Intel Xeon @ 2.10 GHz, 2 vCPUs, ext4 on a cloud VM disk, SQLite 3.45.1.
+### Current: GitHub-hosted Linux runner, 2026-11-28
+
+Evidence: [docs/bench/2026-11-28-linux-ci-80ab5ff/](docs/bench/2026-11-28-linux-ci-80ab5ff/) (raw output of all five
+trials, medians, commands, build flags, environment), produced by [`scripts/bench_report.sh`](scripts/bench_report.sh)
+in [bench run 46181484509](https://github.com/anirudh763/flightseal/actions/runs/46181484509) at commit `80ab5ff`.
+Release build with GCC 15.2.0 (`-O3`); AMD EPYC 9V45, 4 cores, Ubuntu 26.04.1, Linux 7.0, ext4, SQLite 3.46.1. Input: the pinned
+public PX4 sample converted to 64,542 records (mean payload 413 bytes). Median of 5 trials, each in a fresh directory.
 
 | system | made durable every | records | records/s | MB/s of payload | file size |
 |---|---|---|---|---|---|
-| plain append log (CRC only, no tamper evidence) | 1,000 records | 64,542 | 419,931 | 173.6 | 27.7 MB |
-| **FlightSeal** | 1,000 records | 64,542 | **266,036** | **110.0** | 30.3 MB |
-| SQLite, WAL mode, `synchronous=FULL` | 1,000 records | 64,542 | 271,519 | 112.2 | 30.4 MB |
-| plain append log | every record | 5,000 | 5,313 | 3.2 | 3.1 MB |
-| **FlightSeal** | every record | 5,000 | **5,605** | **3.4** | 3.3 MB |
-| SQLite, WAL mode, `synchronous=FULL` | every record | 5,000 | 6,284 | 3.8 | 3.6 MB |
+| plain append log (CRC only, no tamper evidence) | 1,000 records | 64,542 | 525,967 | 217.4 | 27.7 MB |
+| **FlightSeal** | 1,000 records | 64,542 | **363,732** | **150.4** | 30.3 MB |
+| SQLite, WAL mode, `synchronous=FULL` | 1,000 records | 64,542 | 214,682 | 88.7 | 30.4 MB |
+| plain append log | every record | 5,000 | 4,132 | 2.5 | 3.1 MB |
+| **FlightSeal** | every record | 5,000 | **4,374** | **2.6** | 3.3 MB |
+| SQLite, WAL mode, `synchronous=FULL` | every record | 5,000 | 7,707 | 4.6 | 3.6 MB |
 
-- Tamper evidence costs about 37% of raw append speed, and FlightSeal ingests at roughly the same rate as SQLite with
-  the same durability. With one `fsync` per record, all three are limited by the disk.
-- Verifying the whole flight (checksums, sequence numbers, SHA-256 chain): **213 ms**. Recovering after a torn final
-  record (scan, trim, `fsync`): **339 ms**.
-- The sample flight logged about 935 samples per second (64,542 in 69 s), far below either rate. These numbers come
-  from one cloud VM; a drone's flight computer will be slower, so rerun the benchmark on the target hardware.
+- `fseal verify` of the whole sealed flight with its 65 receipts and the trusted key, end to end: **93 ms**.
+  Scanning all records inside the benchmark: 87 ms. Recovering after a torn final record (scan, trim, `fsync`): 315 ms.
+- The SQLite rows use the same records, the same process and the same commit points (every 1,000 records or every
+  record), each made durable by that system's own mechanism. The calls differ: plain append and FlightSeal call `fsync`
+  on a file that grows, while SQLite syncs its WAL through its own layer, may use `fdatasync`, and reuses WAL space
+  after checkpoints, which is one likely reason it is faster per record here.
+- Append throughput on the shared runner varied between trials by up to about 40% from the median, so treat the
+  ratios as rough.
+- **This is a speed measurement, not proof of durability.** The runner's disk was mounted with `nobarrier`, so
+  `fsync` there did not make the device flush its write cache, and the per-record rows show system-call cost on a VM.
+  More generally, an ordinary `fsync` alone does not establish that a device's write cache was flushed (on macOS
+  that takes `F_FULLFSYNC`, which this code does not call). No run here shows that records survive power loss.
+- The sample flight logged about 935 samples per second (64,542 in 69 s), far below either rate. A drone's flight
+  computer will be slower; rerun `scripts/bench_report.sh` on the target hardware.
+
+### Historical: one cloud VM, first published 2026-11-10
+
+Measured with `fseal-bench records.tsv <dir> 5` on the same 64,542-record conversion; Intel Xeon @ 2.10 GHz,
+2 vCPUs, ext4 on a cloud VM disk, SQLite 3.45.1. Its raw output, commit, compiler and mount options were not committed,
+so it cannot be checked from this repository ([details](docs/bench/README.md)). Medians at 1,000-record batches:
+plain 419,931, FlightSeal 266,036, SQLite 271,519 records/s; every record: 5,313, 5,605 and 6,284 records/s. Verify
+213 ms, torn-record recovery 339 ms.
 
 ## Tests
 

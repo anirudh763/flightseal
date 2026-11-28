@@ -1,0 +1,251 @@
+{
+  "trials": 5,
+  "units": {
+    "records_per_s": "records/s",
+    "payload_mb_per_s": "MB/s (1e6 bytes)",
+    "file_mb": "MB (1e6 bytes)",
+    "time": "ms"
+  },
+  "append": [
+    {
+      "system": "plain append (CRC only)",
+      "durable_every": "1000 records",
+      "records": 64542,
+      "records_per_s": {
+        "raw": [
+          437786,
+          525967,
+          617768,
+          433494,
+          610348
+        ],
+        "median": 525967
+      },
+      "payload_mb_per_s": {
+        "raw": [
+          181.0,
+          217.4,
+          255.4,
+          179.2,
+          252.3
+        ],
+        "median": 217.4
+      },
+      "file_mb": {
+        "raw": [
+          27.7,
+          27.7,
+          27.7,
+          27.7,
+          27.7
+        ],
+        "median": 27.7
+      }
+    },
+    {
+      "system": "FlightSeal",
+      "durable_every": "1000 records",
+      "records": 64542,
+      "records_per_s": {
+        "raw": [
+          340588,
+          331375,
+          363732,
+          514447,
+          438210
+        ],
+        "median": 363732
+      },
+      "payload_mb_per_s": {
+        "raw": [
+          140.8,
+          137.0,
+          150.4,
+          212.7,
+          181.1
+        ],
+        "median": 150.4
+      },
+      "file_mb": {
+        "raw": [
+          30.3,
+          30.3,
+          30.3,
+          30.3,
+          30.3
+        ],
+        "median": 30.3
+      }
+    },
+    {
+      "system": "SQLite WAL, synchronous=FULL",
+      "durable_every": "1000 records",
+      "records": 64542,
+      "records_per_s": {
+        "raw": [
+          125677,
+          209936,
+          214682,
+          243797,
+          266552
+        ],
+        "median": 214682
+      },
+      "payload_mb_per_s": {
+        "raw": [
+          52.0,
+          86.8,
+          88.7,
+          100.8,
+          110.2
+        ],
+        "median": 88.7
+      },
+      "file_mb": {
+        "raw": [
+          30.4,
+          30.4,
+          30.4,
+          30.4,
+          30.4
+        ],
+        "median": 30.4
+      }
+    },
+    {
+      "system": "plain append (CRC only)",
+      "durable_every": "record",
+      "records": 5000,
+      "records_per_s": {
+        "raw": [
+          3952,
+          4211,
+          4233,
+          3626,
+          4132
+        ],
+        "median": 4132
+      },
+      "payload_mb_per_s": {
+        "raw": [
+          2.4,
+          2.5,
+          2.6,
+          2.2,
+          2.5
+        ],
+        "median": 2.5
+      },
+      "file_mb": {
+        "raw": [
+          3.1,
+          3.1,
+          3.1,
+          3.1,
+          3.1
+        ],
+        "median": 3.1
+      }
+    },
+    {
+      "system": "FlightSeal",
+      "durable_every": "record",
+      "records": 5000,
+      "records_per_s": {
+        "raw": [
+          4391,
+          4464,
+          4374,
+          3940,
+          3476
+        ],
+        "median": 4374
+      },
+      "payload_mb_per_s": {
+        "raw": [
+          2.6,
+          2.7,
+          2.6,
+          2.4,
+          2.1
+        ],
+        "median": 2.6
+      },
+      "file_mb": {
+        "raw": [
+          3.3,
+          3.3,
+          3.3,
+          3.3,
+          3.3
+        ],
+        "median": 3.3
+      }
+    },
+    {
+      "system": "SQLite WAL, synchronous=FULL",
+      "durable_every": "record",
+      "records": 5000,
+      "records_per_s": {
+        "raw": [
+          7123,
+          7795,
+          7803,
+          7489,
+          7707
+        ],
+        "median": 7707
+      },
+      "payload_mb_per_s": {
+        "raw": [
+          4.3,
+          4.7,
+          4.7,
+          4.5,
+          4.6
+        ],
+        "median": 4.6
+      },
+      "file_mb": {
+        "raw": [
+          3.6,
+          3.6,
+          3.6,
+          3.6,
+          3.6
+        ],
+        "median": 3.6
+      }
+    }
+  ],
+  "scan_all_records_ms": {
+    "raw": [
+      87.2,
+      84.6,
+      85.1,
+      88.7,
+      88.6
+    ],
+    "median": 87.2
+  },
+  "recover_torn_tail_ms": {
+    "raw": [
+      334.1,
+      294.9,
+      296.3,
+      315.3,
+      369.8
+    ],
+    "median": 315.3
+  },
+  "fseal_verify_with_receipts_ms": {
+    "raw": [
+      96.0,
+      92.4,
+      92.5,
+      93.2,
+      97.1
+    ],
+    "median": 93.2
+  }
+}

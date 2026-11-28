@@ -212,6 +212,48 @@ TEST(torn_final_record_is_trimmed_at_every_cut_point) {
   }
 }
 
+// Cuts a compact log at every byte offset. Expected results come only from the known payload
+// lengths and the documented layout (8-byte magic, then 20 + len + 32 + 4 per record), never
+// from the file's own length fields or from scan().
+TEST(every_byte_cut_reports_the_complete_record_count) {
+  const std::vector<size_t> lens = {0, 1, 7, 32, 255, 1};
+  std::vector<size_t> ends;  // file offset just past each record
+  size_t total = 8;
+  for (size_t len : lens) ends.push_back(total += 20 + len + 32 + 4);
+
+  std::string p = temp_path("everycut");
+  {
+    Writer w(p);
+    for (size_t i = 0; i < lens.size(); ++i) w.append(1000u * (i + 1), std::string(lens[i], static_cast<char>('a' + i)));
+  }
+  const std::string full = read_file(p);
+  CHECK(full.size() == total);
+  if (full.size() != total) return;
+
+  for (size_t n = 0; n <= total; ++n) {
+    uint64_t want_records = 0;
+    size_t want_good = n < 8 ? 0 : 8, start = 8;
+    bool boundary = n == 0 || n == 8;
+    for (size_t e : ends) {
+      if (e <= n) { ++want_records; want_good = e; start = e; }
+      boundary = boundary || e == n;
+    }
+    Status want = boundary ? Status::Ok : Status::TornTail;
+
+    write_file(p, full.substr(0, n));
+    ScanResult r = scan(p);
+    if (r.status != want || r.records != want_records || r.good_bytes != want_good) {
+      size_t len = want_records < lens.size() ? lens[want_records] : 0, at = n - start;
+      const char* part = n < 8 ? "magic" : boundary ? "boundary" : at < 20 ? "header" : at < 20 + len ? "payload"
+                         : at < 20 + len + 32 ? "link" : "crc";
+      std::fprintf(stderr, "cut %zu (%s): want %s/%llu records/good %zu, got %s/%llu records/good %llu\n", n, part,
+                   describe(want), static_cast<unsigned long long>(want_records), want_good, describe(r.status),
+                   static_cast<unsigned long long>(r.records), static_cast<unsigned long long>(r.good_bytes));
+      ++failures;
+    }
+  }
+}
+
 TEST(corruption_in_the_middle_is_reported_never_trimmed) {
   std::string p = make_log("mid", 5);
   std::string s = read_file(p);

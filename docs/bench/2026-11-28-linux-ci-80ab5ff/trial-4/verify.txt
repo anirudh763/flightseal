@@ -1,0 +1,8 @@
+exit_status: 0
+elapsed_ms: 93.2
+stdout: FlightSeal verify: /tmp/tmp.UEtZZLhYLK/px4.fseal
+  records      64542 intact
+  head         843f1b1a2bed87432a52a968111c4752913090f77b626813eadafe4167acc0e6
+  time order   0 backward timestamp(s)
+  receipts     65 of 65 match; 0 record(s) after the last receipt are not covered
+RESULT: INTACT
