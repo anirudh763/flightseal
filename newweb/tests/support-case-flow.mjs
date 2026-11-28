@@ -21,8 +21,10 @@ mkdirSync(EVIDENCE, { recursive: true });
 const require = createRequire(join(ROOT, 'package.json'));
 const { chromium } = require('playwright');
 const AXE = readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8');
-const { server, url: rootUrl } = await serve(0, '/flightseal');
-const url = `${rootUrl}console/`;
+// HASHWING_CONSOLE_URL runs the same checks against a deployed console (e.g. https://host/flightseal/console/).
+const remote = process.env.HASHWING_CONSOLE_URL;
+const { server, url: rootUrl } = remote ? { server: null } : await serve(0, '/flightseal');
+const url = remote || `${rootUrl}console/`;
 const dir = mkdtempSync(join(tmpdir(), 'hashwing-support-case-'));
 const checks = [];
 const runtimeErrors = [];
@@ -354,7 +356,7 @@ try {
 } finally {
   for (const context of contexts) await context.close().catch(() => {});
   await browser?.close();
-  server.close();
+  server?.close();
   rmSync(dir, { recursive: true, force: true });
   writeFileSync(join(EVIDENCE, 'support-case-report.json'), JSON.stringify({ checks, total: checks.length, passed: checks.filter((x) => x.passed).length, runtimeErrors }, null, 2));
 }

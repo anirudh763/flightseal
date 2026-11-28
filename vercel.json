@@ -1,0 +1,31 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "installCommand": "",
+  "buildCommand": "",
+  "outputDirectory": "docs",
+  "redirects": [
+    { "source": "/", "destination": "/flightseal/console/", "permanent": false },
+    { "source": "/flightseal", "destination": "/flightseal/", "permanent": true },
+    { "source": "/flightseal/console", "destination": "/flightseal/console/", "permanent": true }
+  ],
+  "rewrites": [
+    { "source": "/flightseal/", "destination": "/index.html" },
+    { "source": "/flightseal/console/", "destination": "/console/index.html" },
+    { "source": "/flightseal/:path*", "destination": "/:path*" }
+  ],
+  "headers": [
+    {
+      "source": "/(.*)",
+      "headers": [
+        { "key": "X-Content-Type-Options", "value": "nosniff" },
+        { "key": "Referrer-Policy", "value": "no-referrer" },
+        { "key": "Content-Security-Policy", "value": "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data:; font-src 'self'; media-src 'self' blob:; connect-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'" }
+      ]
+    },
+    {
+      "source": "/(.*)\\.wasm",
+      "headers": [{ "key": "Content-Type", "value": "application/wasm" }]
+    }
+  ]
+}
