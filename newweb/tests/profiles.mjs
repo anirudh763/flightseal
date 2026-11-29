@@ -33,7 +33,7 @@ async function waitResult(page) {
 async function login(page, email, password = 'pilot password safe 42') {
   await page.getByLabel('Email').fill(email);
   await page.getByLabel('Password', { exact: true }).fill(password);
-  await page.getByRole('button', { name: 'Log in', exact: true }).click();
+  await page.getByRole('button', { name: 'Open profile', exact: true }).click();
 }
 async function signup(page, email, password = 'pilot password safe 42', importGuest = false) {
   await page.getByLabel('Email').fill(email);
@@ -41,7 +41,7 @@ async function signup(page, email, password = 'pilot password safe 42', importGu
   await page.getByLabel('Confirm password').fill(password);
   const importBox = page.getByLabel(/Import this guest session/);
   if (await importBox.count()) await importBox.setChecked(importGuest);
-  await page.getByRole('button', { name: 'Create account' }).last().click();
+  await page.getByRole('button', { name: 'Create profile' }).last().click();
 }
 // Records and Samples sit behind the rail's "More tools" disclosure.
 async function clickNav(page, name) {
@@ -50,14 +50,24 @@ async function clickNav(page, name) {
   if (!(await link.isVisible())) await nav.locator('.nav-more summary').click();
   await link.click();
 }
+// "Local profile" sits under More tools while no profile is open (front-path change); its page links to a new profile.
+async function openLocalProfile(page, mode = 'login') {
+  if (!(await page.locator('#primary-nav').isVisible())) await page.locator('.rail-menu').click();
+  const more = page.locator('#primary-nav .nav-more');
+  if (!(await more.evaluate((d) => d.open))) await more.locator('summary').click();
+  await more.getByRole('link', { name: 'Local profile', exact: true }).click();
+  await page.waitForSelector('#auth-email');
+  if (mode === 'signup') { await page.locator('.auth-switch').getByRole('link', { name: 'Create a local profile' }).click(); await page.waitForSelector('#auth-confirm'); }
+}
+// The front door no longer links to Local profile; its routes stay, so a test that starts there opens them directly.
 async function frontDoorAuth(page, mode) {
-  await page.locator('footer').getByRole('link', { name: 'Use a local profile' }).click();
-  if (mode === 'signup') await page.locator('#auth-main').getByRole('link', { name: 'Create account' }).click();
+  await page.evaluate((target) => { location.hash = target; }, mode === 'signup' ? '#/signup' : '#/login');
+  await page.waitForSelector(mode === 'signup' ? '#auth-confirm' : '#auth-email');
 }
 async function logout(page) {
   const menu = page.locator('.profile-menu');
   if (!(await menu.locator('summary').evaluate((node) => node.parentElement.open))) await menu.locator('summary').click();
-  await page.getByRole('button', { name: 'Log out', exact: true }).click();
+  await page.getByRole('button', { name: 'Close profile', exact: true }).click();
   await page.waitForFunction(() => location.hash === '#/');
 }
 async function assertNoOverflow(page, label) {
@@ -87,11 +97,13 @@ try {
     assert.equal(await page.locator('#page-landing').innerText(), 'HashWing');
     assert.equal(await page.locator('.front-door-value').innerText(), 'Seal files on this device and let your client check them.');
     assert.deepEqual(await main.getByRole('link').evaluateAll((links) => links.map((a) => [a.textContent, a.getAttribute('href')])),
-      [['Seal files', '#/app/protect'], ['Verify files', '#/app/verify'], ['Try a sample', '#/app/sandbox?sample=intact'], ['How checking works', '#/app/help']]);
+      [['Seal files', '#/app/protect'], ['Verify files', '#/app/verify'], ['Try a sample', '#/app/verify?sample=support-case'], ['How checking works', '#/app/help']]);
     assert.equal(await main.locator('.button.primary').count(), 1, 'one primary action');
     assert.equal(await page.locator('ol, [aria-roledescription=carousel], .preview-stage').count(), 0, 'no numbered steps or preview carousel');
     assert.equal(await page.getByRole('link', { name: 'Pricing' }).count(), 0);
-    for (const name of ['Privacy', 'Terms of Use', 'Security & Offline Data', 'Source', 'Use a local profile']) assert.equal(await page.getByRole('contentinfo').getByRole('link', { name, exact: true }).count(), 1, `footer keeps ${name}`);
+    assert.equal(await page.getByRole('contentinfo').getByRole('link', { name: /local profile|log in/i }).count(), 0, 'the footer has no profile link');
+    assert.match(await page.locator('.front-door-note').innerText(), /Files stay on this device\. No account needed\./);
+    for (const name of ['Privacy', 'Terms of Use', 'Security & Offline Data', 'Source']) assert.equal(await page.getByRole('contentinfo').getByRole('link', { name, exact: true }).count(), 1, `footer keeps ${name}`);
     const before = await page.locator('body').innerHTML();
     await page.waitForTimeout(10000);
     assert.equal(await page.locator('body').innerHTML(), before, 'nothing on the front door changes on a timer');
@@ -105,7 +117,7 @@ try {
       assert.notEqual(await page.evaluate(() => getComputedStyle(document.activeElement).outlineStyle), 'none', `${name} shows its focus ring`);
     }
     await page.keyboard.press('Enter');
-    await waitResult(page); // Try a sample opens Samples, which runs the real engine
+    await page.waitForSelector('.support-status', { timeout: 60000 }); // Try a sample opens the support-case sample on Verify
     await page.goBack(); await page.waitForSelector('#page-landing');
     await page.screenshot({ path: join(EVIDENCE, 'landing-1440x900.png'), fullPage: true });
     const mobileContext = await browser.newContext({ viewport: { width: 375, height: 812 }, reducedMotion: 'reduce' });
@@ -118,9 +130,8 @@ try {
 
   await check('guest import is explicit and profile A restores only its own saved view', async () => {
     await page.goto(url);
-    await page.getByRole('link', { name: 'Try a sample' }).click(); await waitResult(page);
-    await page.locator('.profile-menu summary').click();
-    await page.getByRole('button', { name: 'Create a local profile' }).click();
+    await page.goto(`${url}#/app/sandbox?sample=intact`); await waitResult(page); // the flight-log sample, now under More tools
+    await openLocalProfile(page, 'signup');
     const importBox = page.getByLabel(/Import this guest session/);
     assert.equal(await importBox.isChecked(), false);
     await signup(page, 'pilot@example.test', 'pilot password safe 42', true); await waitResult(page);
@@ -146,13 +157,13 @@ try {
     await logout(page);
     await frontDoorAuth(page, 'login'); await login(page, 'pilot@example.test', 'wrong password 1234');
     assert.match(await page.getByRole('alert').innerText(), /does not match/);
-    await page.locator('#auth-main').getByRole('link', { name: 'Create account' }).click();
+    await page.locator('#auth-main').getByRole('link', { name: 'Create a local profile' }).click();
     await signup(page, 'pilot@example.test');
     assert.match(await page.getByRole('alert').innerText(), /already uses/);
     await page.getByLabel('Email').fill('reviewer@example.test');
     await page.getByLabel('Password', { exact: true }).fill('reviewer password safe 42');
     await page.getByLabel('Confirm password').fill('reviewer password safe 42');
-    await page.getByRole('button', { name: 'Create account' }).last().click();
+    await page.getByRole('button', { name: 'Create profile' }).last().click();
     await page.waitForFunction(() => location.hash.startsWith('#/app/sandbox'));
     await page.locator('.profile-menu summary').click();
     assert.equal(await page.getByRole('button', { name: /Restore saved view/ }).isDisabled(), true, 'profile B has no access to profile A view');

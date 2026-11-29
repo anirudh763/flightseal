@@ -44,14 +44,17 @@ async function loadFreshDemo(page) {
 }
 async function loadLandingDemo(page) {
   await page.goto(url);
-  await page.getByRole('link', { name: 'Try a sample' }).click(); // the front door opens Samples, which runs the real engine
+  await page.evaluate(() => { location.hash = '#/app/sandbox?sample=intact'; }); // the flight-log sample (Samples, under More tools) runs the real engine
   await waitResult(page, 'Intact');
 }
-// The one "Profile on this device" menu in the command bar (AC-61).
-async function profileMenuAction(page, name) {
-  const menu = page.locator('.profile-menu');
-  if (!(await menu.evaluate((d) => d.open))) await menu.locator('summary').click();
-  await menu.getByRole('button', { name, exact: true }).click();
+// "Local profile" sits under More tools while no profile is open (front-path change); its page links to a new profile.
+async function openLocalProfile(page, mode = 'login') {
+  if (!(await page.locator('#primary-nav').isVisible())) await page.locator('.rail-menu').click();
+  const more = page.locator('#primary-nav .nav-more');
+  if (!(await more.evaluate((d) => d.open))) await more.locator('summary').click();
+  await more.getByRole('link', { name: 'Local profile', exact: true }).click();
+  await page.waitForSelector('#auth-email');
+  if (mode === 'signup') { await page.locator('.auth-switch').getByRole('link', { name: 'Create a local profile' }).click(); await page.waitForSelector('#auth-confirm'); }
 }
 // Samples, Video, Benchmarks and System sit behind the rail's "More tools" disclosure.
 async function clickNav(page, name) {
@@ -121,7 +124,7 @@ try {
   const initialStarted = performance.now();
   await page.goto(url);
   assert.equal(await page.locator('#page-landing').textContent(), 'HashWing', 'first load is the front door');
-  await page.getByRole('link', { name: 'Try a sample' }).click();
+  await page.evaluate(() => { location.hash = '#/app/sandbox?sample=intact'; }); // Try a sample now opens the support case; the 800-record sample is under More tools
   await waitResult(page, 'Intact');
   await page.waitForFunction(() => document.querySelector('.result-stat')?.textContent.includes('800'));
   assert.equal(await page.getByLabel('Choose source or sealed log').count(), 1, 'the shared upload control has a direct action name');
@@ -148,6 +151,36 @@ try {
     assert.equal(runtimeErrors.length, 0, runtimeErrors.join('\n'));
   });
 
+  await check('Try a sample: one click from home opens the support-case sample with its three results above the fold', async () => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(url); await page.waitForSelector('#page-landing');
+    await page.getByRole('link', { name: 'Try a sample' }).click();
+    await page.waitForSelector('.manifest-outcome .support-status', { timeout: 60000 });
+    assert.match(await page.evaluate(() => location.hash), /^#\/app\/verify\?sample=support-case$/);
+    const view = await page.evaluate(() => {
+      const inView = (el) => { const r = el.getBoundingClientRect(); return r.height > 0 && r.top >= 0 && r.bottom <= innerHeight; };
+      const lines = [...document.querySelector('.manifest-outcome .verdict > .verdict-lines').children];
+      const roles = [...document.querySelectorAll('.manifest-outcome .support-status li')];
+      return {
+        headline: document.querySelector('#verdict-heading').textContent,
+        lines: lines.map((row) => [row.querySelector('dt').textContent, row.querySelector('dd').textContent]),
+        linesInView: lines.every(inView), roles: roles.length, rolesInView: roles.every(inView),
+        openPanels: document.querySelectorAll('main details[open]').length,
+      };
+    });
+    assert.equal(view.headline, 'Files differ');
+    assert.deepEqual(view.lines.map(([label]) => label), ['Case completeness', 'File integrity', 'Signer trust'], 'exactly the three result lines');
+    assert.match(view.lines[0][1], /^Incomplete: 1 of 3/);
+    assert.match(view.lines[1][1], /1 match · 1 differs/);
+    assert.match(view.lines[2][1], /isn't in your trusted list/, 'the sample signer is never trusted');
+    assert.equal(view.roles, 3, 'one next-request line per artifact');
+    assert.equal(view.linesInView && view.rolesInView, true, 'the three lines and every per-artifact line sit above the fold at 1440x900');
+    assert.equal(view.openPanels, 0, 'no other panel is open');
+    const rail = page.locator('#primary-nav');
+    assert.deepEqual(await rail.locator('a:visible').allTextContents(), ['Seal & send', 'Verify', 'Jobs', 'Trust'], 'at most five primary items');
+    assert.equal(await rail.locator('.nav-more').evaluate((d) => d.open), false, 'More tools is collapsed');
+  });
+
   await check('workspace utilities preserve keyboard access without crowding the header', async () => {
     await route(page, 'verify');
     assert.equal(await page.locator('.commandbar #workbench-file').count(), 0);
@@ -159,11 +192,15 @@ try {
     assert.equal(await page.locator('.install-tools').getAttribute('open'), null);
     assert.equal(await utilities.evaluate((el) => el === document.activeElement), true);
     await page.setViewportSize({ width: 375, height: 667 });
-    await page.locator('.profile-menu > summary').click();
-    const menu = await page.locator('.profile-menu-panel').boundingBox();
-    assert.ok(menu.y >= 0 && menu.y + menu.height <= 667, JSON.stringify(menu));
-    await page.locator('.profile-menu > summary').press('Escape');
-    assert.equal(await page.locator('.profile-menu').getAttribute('open'), null);
+    // No profile is open, so Local profile is a link under More tools rather than a menu in the bar.
+    assert.equal(await page.locator('.profile-menu').count(), 0);
+    await page.locator('.rail-menu').click();
+    await page.locator('#primary-nav .nav-more > summary').click();
+    const entry = await page.locator('#primary-nav .nav-more').getByRole('link', { name: 'Local profile', exact: true }).boundingBox();
+    assert.ok(entry.y >= 0 && entry.y + entry.height <= 667, JSON.stringify(entry));
+    await page.locator('#primary-nav .nav-more > summary').press('Escape');
+    assert.equal(await page.locator('#primary-nav .nav-more').getAttribute('open'), null);
+    await page.locator('.rail-menu').click();
     await page.setViewportSize({ width: 1440, height: 1000 });
   });
 
@@ -781,7 +818,7 @@ try {
     assert.equal(await page.locator('.session-strip').isVisible(), false, 'Seal & send hides the workbench session strip');
     assert.equal(await page.locator('.source-actions').isVisible(), false, 'Seal & send hides the workbench source actions');
     await rail.locator('.nav-more summary').click();
-    assert.deepEqual(await rail.locator('.nav-more a').allTextContents(), ['Records', 'Receipts', 'Samples', 'Video', 'Benchmarks', 'System'], 'More tools holds the six secondary pages, in order');
+    assert.deepEqual(await rail.locator('.nav-more a').allTextContents(), ['Records', 'Receipts', 'Samples', 'Video', 'Benchmarks', 'System', 'Local profile'], 'More tools holds the six secondary pages, then Local profile');
     await rail.locator('.nav-more summary').press('Escape');
     assert.equal(await rail.locator('.nav-more').evaluate((d) => d.open), false, 'Escape closes More tools');
     await page.goto(`${url}#/video`); await page.waitForSelector('#page-video');
@@ -803,24 +840,19 @@ try {
       assert.equal(await page.locator('.session-strip').isVisible(), shown, `${screen}: session strip ${shown ? 'shown' : 'hidden'}`);
       assert.equal(await page.locator('.source-actions').isVisible(), shown, `${screen}: Source and report actions ${shown ? 'shown' : 'hidden'}`);
     }
-    // AC-61: one menu, "Profile on this device"; company sign-in is not in the bar.
+    // AC-61, revised: with no profile open the bar has no profile menu; "Local profile" is under More tools.
     await page.goto(`${url}#/app/protect`); await page.waitForSelector('#page-protect');
     const bar = page.locator('.commandbar');
-    assert.equal(await bar.locator('.profile-menu').count(), 1);
-    assert.equal(await bar.getByRole('link').count(), 0, 'the bar has no separate Log in / Create account links');
-    const summary = bar.locator('.profile-menu > summary');
-    assert.equal(await summary.getAttribute('aria-label'), 'Profile on this device');
-    assert.match(await summary.innerText(), /Profile on this device/);
-    await summary.click();
-    const panel = bar.locator('.profile-menu-panel');
-    assert.match(await panel.innerText(), /Profiles live in this browser\. They are not company accounts\./);
-    for (const name of ['Use a local profile', 'Create a local profile']) assert.equal(await panel.getByRole('button', { name, exact: true }).isVisible(), true, `menu offers ${name}`);
-    assert.equal(await panel.locator('button').first().innerText(), 'Use a local profile', 'profile entries come before the backup form');
-    assert.equal(await panel.getByRole('button', { name: 'Download encrypted backup' }).count(), 0, 'no export button without an open profile');
+    assert.equal(await bar.locator('.profile-menu').count(), 0, 'no profile menu in the bar without an open profile');
+    assert.equal(await bar.getByRole('link').count(), 0, 'the bar has no profile links');
     assert.equal(await bar.getByText(/Company registry|Sign in to the company/).count(), 0, 'no company sign-in in the bar');
-    await page.keyboard.press('Escape');
-    assert.equal(await page.locator('.profile-menu').getAttribute('open'), null, 'Escape closes the profile menu');
-    assert.equal(await summary.evaluate((el) => el === document.activeElement), true, 'focus returns to the menu summary');
+    await openLocalProfile(page);
+    assert.equal(await page.locator('#page-login').innerText(), 'Open a local profile');
+    assert.match(await page.title(), /^Local profile\b/, 'the page title says Local profile');
+    assert.equal(await page.getByText(/\b(log in|create account)\b/i).count(), 0, 'no Log in or Create account wording');
+    assert.equal(await page.getByRole('button', { name: 'Download encrypted backup' }).count(), 0, 'no export button without an open profile');
+    await page.locator('.auth-restore > summary').click();
+    assert.equal(await page.getByRole('button', { name: 'Check backup and preview' }).isVisible(), true, 'restoring a backup stays reachable');
     // The rail column reaches the bottom of a page taller than the window (it stopped at 900px in full-page views).
     await page.goto(`${url}#/app/help`); await page.waitForSelector('#page-help');
     const height = await page.evaluate(() => document.documentElement.scrollHeight);
@@ -908,16 +940,14 @@ try {
     const email = `backup-${Date.now()}@example.test`;
     const password = 'flightseal browser password 123';
     const backupPassphrase = 'separate backup passphrase 456';
-    await page.goto(url);
-    await page.getByRole('link', { name: 'Try a sample' }).click();
-    await waitResult(page, 'Intact');
-    await profileMenuAction(page, 'Create a local profile');
+    await loadLandingDemo(page);
+    await openLocalProfile(page, 'signup');
     await page.locator('#auth-email').fill(email); await page.locator('#auth-password').fill(password); await page.locator('#auth-confirm').fill(password);
     await page.getByLabel(/Import this guest session/).check();
-    await page.getByRole('button', { name: 'Create account' }).click();
+    await page.getByRole('button', { name: 'Create profile' }).click();
     await page.waitForFunction(() => document.querySelector('.profile-menu > summary')?.textContent.includes('backup-'));
-    assert.equal(await page.locator('.profile-menu > summary').getAttribute('aria-label'), `Profile on this device: ${email}`, 'the one profile menu names the open local profile');
-    assert.equal(await page.getByRole('navigation', { name: 'Account and workspace' }).count(), 0, 'the command bar has no second set of account links');
+    assert.equal(await page.locator('.profile-menu > summary').getAttribute('aria-label'), `Local profile: ${email}`, 'the one profile menu names the open local profile');
+    assert.equal(await page.getByRole('navigation', { name: 'Workspace', exact: true }).count(), 0, 'the command bar has no second set of account links');
     await page.locator('.profile-menu').locator('summary').click();
     await page.locator('#backup-passphrase').fill(backupPassphrase);
     const [backupDownload] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Download encrypted backup' }).click()]);
@@ -933,22 +963,23 @@ try {
     await restorePage.goto(url);
     await restorePage.goto(`${url}#/app/sandbox`);
     await restorePage.waitForFunction(() => document.querySelector('#page-sandbox'));
-    await restorePage.locator('.profile-menu > summary').click();
+    await openLocalProfile(restorePage); // restore sits on the Local profile page while no profile is open
+    await restorePage.locator('.auth-restore > summary').click();
     await restorePage.locator('#backup-passphrase').fill(backupPassphrase);
     await restorePage.locator('#backup-file').setInputFiles({ name: backupDownload.suggestedFilename(), mimeType: 'application/json', buffer: backupBytes });
     await restorePage.getByRole('button', { name: 'Check backup and preview' }).click();
     await restorePage.waitForFunction((expected) => document.querySelector('.profile-backup [role="status"]')?.textContent.includes(`Restore preview: local profile ${expected}`), email);
     await restorePage.getByRole('button', { name: 'Restore this profile' }).click();
-    await profileMenuAction(restorePage, 'Use a local profile');
     await restorePage.locator('#auth-email').fill(email); await restorePage.locator('#auth-password').fill(password);
-    await restorePage.getByRole('button', { name: 'Log in' }).click();
+    await restorePage.getByRole('button', { name: 'Open profile' }).click();
     await restorePage.waitForFunction(() => document.querySelector('.profile-menu > summary')?.textContent.includes('backup-'));
     assert.match(restorePage.url(), /sample=intact/, 'saved included-sample view is restored without copying source files');
     await restorePage.locator('.profile-menu > summary').click();
-    await restorePage.getByRole('button', { name: 'Log out' }).click();
-    await restorePage.locator('footer').getByRole('link', { name: 'Use a local profile' }).click(); // logout lands on the front door
+    await restorePage.getByRole('button', { name: 'Close profile' }).click();
+    await restorePage.waitForSelector('#page-landing'); // closing the profile lands on the front door, which has no profile link
+    await restorePage.evaluate(() => { location.hash = '#/login'; }); await restorePage.waitForSelector('#auth-email');
     await restorePage.locator('#auth-email').fill(email); await restorePage.locator('#auth-password').fill(password);
-    await restorePage.getByRole('button', { name: 'Log in' }).click();
+    await restorePage.getByRole('button', { name: 'Open profile' }).click();
     await restorePage.waitForFunction(() => document.querySelector('.profile-menu > summary')?.textContent.includes('backup-'));
     await restoreContext.close();
   });
@@ -1431,7 +1462,7 @@ try {
     await page.keyboard.press('Escape');
     assert.equal(await page.evaluate(() => { const e = new Event('beforeunload', { cancelable: true }); window.dispatchEvent(e); return e.defaultPrevented; }), true, 'a requested download still warns before reload');
     await page.goto(`${url}#/login`);
-    await page.getByText('This tab has work that is not saved yet. Download it before you sign in.').waitFor({ timeout: 5000 })
+    await page.getByText('This tab has work that is not saved yet. Download it before you open a profile.').waitFor({ timeout: 5000 })
       .catch(() => assert.fail('an unconfirmed download was counted as saved'));
     await page.getByText('You started a download of cancelled.bin.fseal and cancelled.bin.receipt.txt. Did they save?').waitFor();
     assert.deepEqual(await page.locator('.auth-output-warning .button.primary').allInnerTexts(), ['Download unsaved work'], 'one primary in the sign-in gate');
@@ -1442,7 +1473,7 @@ try {
 
     await sealOne('first.bin');
     await page.goto(`${url}#/login`);
-    await page.getByText('This tab has work that is not saved yet. Download it before you sign in.').waitFor();
+    await page.getByText('This tab has work that is not saved yet. Download it before you open a profile.').waitFor();
     await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Download unsaved work' }).click()]);
     await page.getByText('Download started: hashwing-unsaved-work.zip. Check your Downloads folder. Did it save?').waitFor();
     await page.goto(`${url}#/app/protect`); await page.waitForSelector('#handover-text');
@@ -1452,7 +1483,7 @@ try {
     await sealOne('second.bin');
     await page.goto(`${url}#/login`);
     await page.getByRole('button', { name: 'I saved it' }).click(); // confirms the first download only
-    await page.getByText('This tab has work that is not saved yet. Download it before you sign in.').waitFor({ timeout: 3000 })
+    await page.getByText('This tab has work that is not saved yet. Download it before you open a profile.').waitFor({ timeout: 3000 })
       .catch(() => assert.fail('the new result was marked saved by the old download'));
     assert.equal(await page.getByRole('button', { name: 'Download unsaved work' }).count(), 1);
     await page.goto(`${url}#/app/protect`); await page.waitForSelector('#handover-text');
@@ -1476,7 +1507,7 @@ try {
     assert.equal(await page.locator('.handover .fingerprint').count(), 0, 'a one-time key has no fingerprint to hand out (m2)');
     const listName = await page.locator('.handoff-step-head code').first().innerText();
     await page.goto(`${url}#/login`);
-    await page.getByText('This tab has work that is not saved yet. Download it before you sign in.').waitFor();
+    await page.getByText('This tab has work that is not saved yet. Download it before you open a profile.').waitFor();
     await page.goto(`${url}#/app/protect`);
     await page.waitForSelector('#manifest-handover-text', { timeout: 10000 }).catch(() => assert.fail('M2: the unsaved list lost its handoff after #/login'));
     assert.equal(await page.locator('.handoff-step-head code').first().innerText(), listName, 'the same list is back');

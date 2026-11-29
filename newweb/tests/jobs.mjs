@@ -13,6 +13,15 @@ import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
 import { serve } from '../../tests/web/serve.mjs';
 
+// "Local profile" sits under More tools while no profile is open (front-path change); its page links to a new profile.
+async function openLocalProfile(page, mode = 'login') {
+  if (!(await page.locator('#primary-nav').isVisible())) await page.locator('.rail-menu').click();
+  const more = page.locator('#primary-nav .nav-more');
+  if (!(await more.evaluate((d) => d.open))) await more.locator('summary').click();
+  await more.getByRole('link', { name: 'Local profile', exact: true }).click();
+  await page.waitForSelector('#auth-email');
+  if (mode === 'signup') { await page.locator('.auth-switch').getByRole('link', { name: 'Create a local profile' }).click(); await page.waitForSelector('#auth-confirm'); }
+}
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const EVIDENCE = join(process.env.REACT_CONSOLE_EVIDENCE || join(ROOT, '.test-artifacts'), 'jobs');
 mkdirSync(EVIDENCE, { recursive: true });
@@ -287,10 +296,9 @@ try {
   await check('owner scoping (AC-57): a profile sees none of the guest\'s rows, logout hides its rows, signing back in shows them', async () => {
     const email = `jobs-${Date.now()}@example.test`, password = 'jobs browser password 123';
     await go(page, 'jobs');
-    await page.locator('.profile-menu > summary').click();
-    await page.locator('.profile-menu').getByRole('button', { name: 'Create a local profile', exact: true }).click();
+    await openLocalProfile(page, 'signup');
     await page.locator('#auth-email').fill(email); await page.locator('#auth-password').fill(password); await page.locator('#auth-confirm').fill(password);
-    await page.getByRole('button', { name: 'Create account' }).click();
+    await page.getByRole('button', { name: 'Create profile' }).click();
     await page.waitForFunction(() => document.querySelector('.profile-menu > summary')?.textContent.includes('jobs-'));
     await go(page, 'jobs');
     await page.getByText('Nothing sealed in this browser yet.').waitFor();
@@ -302,16 +310,15 @@ try {
     await go(page, 'jobs');
     assert.deepEqual(await page.locator('.jobs-table tbody .jobs-ref').allInnerTexts(), ['P-1']);
     await page.locator('.profile-menu > summary').click();
-    await page.getByRole('button', { name: 'Log out', exact: true }).click();
+    await page.getByRole('button', { name: 'Close profile', exact: true }).click();
     await page.waitForFunction(() => location.hash === '#/');
     await go(page, 'jobs'); // a guest again: the guest's rows, never the profile's
     await page.locator('.jobs-table caption').waitFor();
     assert.ok(!(await page.locator('#main').innerText()).includes('P-1'), 'the profile\'s row is hidden after logout');
     assert.equal(await page.locator('.jobs-table caption').innerText(), 'Showing 1–25 of 61');
-    await page.locator('.profile-menu > summary').click();
-    await page.locator('.profile-menu').getByRole('button', { name: 'Use a local profile', exact: true }).click();
+    await openLocalProfile(page);
     await page.locator('#auth-email').fill(email); await page.locator('#auth-password').fill(password);
-    await page.getByRole('button', { name: 'Log in', exact: true }).click();
+    await page.getByRole('button', { name: 'Open profile', exact: true }).click();
     await page.waitForFunction(() => document.querySelector('.profile-menu > summary')?.textContent.includes('jobs-'));
     await go(page, 'jobs');
     await page.locator('.jobs-table').waitFor();
@@ -340,10 +347,9 @@ try {
   await check('a small seal that finishes while its profile is being removed does not bring back that profile\'s jobs database', async () => {
     const email = `race-${Date.now()}@example.test`, password = 'jobs browser password 123';
     await go(page, 'jobs');
-    await page.locator('.profile-menu > summary').click();
-    await page.locator('.profile-menu').getByRole('button', { name: 'Create a local profile', exact: true }).click();
+    await openLocalProfile(page, 'signup');
     await page.locator('#auth-email').fill(email); await page.locator('#auth-password').fill(password); await page.locator('#auth-confirm').fill(password);
-    await page.getByRole('button', { name: 'Create account' }).click();
+    await page.getByRole('button', { name: 'Create profile' }).click();
     await page.waitForFunction(() => document.querySelector('.profile-menu > summary')?.textContent.includes('race-'));
     const userId = await page.evaluate(() => Object.values(sessionStorage).map((v) => { try { return JSON.parse(v); } catch { return null; } }).find((v) => v?.kind === 'account')?.userId);
     const profileDb = await page.evaluate(async (s) => `hashwing-jobs-v1-${[...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)))].map((b) => b.toString(16).padStart(2, '0')).join('')}`, `profile:${userId}`);

@@ -17,15 +17,15 @@ export function FrontDoor({ notice, sampleHref, installKind, onInstall, onFeedba
         <div className="front-door-identity"><span className="brand-mark" aria-hidden="true">H</span><h1 id="page-landing" tabIndex="-1">HashWing</h1></div>
         <p className="front-door-value">Seal files on this device and let your client check them.</p>
         <div className="front-door-actions">
-          <a className="button primary" href={routeHash('protect')}>Seal files</a>
-          <a className="button secondary" href={routeHash('verify')}>Verify files</a>
+          <div className="front-door-action"><a className="button primary" href={routeHash('protect')} aria-describedby="front-door-seal-for">Seal files</a><p id="front-door-seal-for" className="front-door-for">For the person sending files</p></div>
+          <div className="front-door-action"><a className="button secondary" href={routeHash('verify')} aria-describedby="front-door-verify-for">Verify files</a><p id="front-door-verify-for" className="front-door-for">For the person receiving them</p></div>
           <a className="front-door-sample" href={sampleHref}>Try a sample</a>
         </div>
-        <p className="front-door-note">Files stay on this device. <a href={routeHash('help')}>How checking works</a></p>
+        <p className="front-door-note">Files stay on this device. No account needed. <a href={routeHash('help')}>How checking works</a></p>
       </section>
     </main>
     <FooterLinks onFeedback={onFeedback} onInstall={onInstall}>
-      <a href="#/login">Use a local profile</a><a href="https://github.com/anirudh763/flightseal" target="_blank" rel="noreferrer">Source</a>
+      <a href="https://github.com/anirudh763/flightseal" target="_blank" rel="noreferrer">Source</a>
     </FooterLinks>
     <InstallGuide open={installOpen} onClose={onInstallClose} ios={installKind === 'ios'} />
     <FeedbackDialog open={feedbackOpen} onClose={onFeedbackClose} route={route} />

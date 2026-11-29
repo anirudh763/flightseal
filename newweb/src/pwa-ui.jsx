@@ -1,22 +1,10 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowRight, Check, Download, Globe2, MessageSquareWarning, Share2 } from 'lucide-react';
+import { Check, Download, Globe2, MessageSquareWarning, Share2 } from 'lucide-react';
 
 const safeWindowRoute = (route) => {
   const known = ['/', '/login', '/signup', '/app/sandbox', '/app/verify', '/app/records', '/app/receipts', '/app/video', '/app/help', '/privacy', '/terms', '/security'];
   return known.includes(route) ? `#${route}` : '#/';
 };
-
-export function PersistentActions({ session, profile, onLaunch, onLogout, installKind, onInstall, onFeedback, onAuthNavigation }) {
-  return <nav className="global-header-actions" aria-label="Account and workspace">
-    <a href="#/login" onClick={onAuthNavigation}>Log in</a>
-    <a href="#/signup" onClick={onAuthNavigation}>Create account</a>
-    <button type="button" className="launch-workspace" onClick={onLaunch}>Launch Workspace <ArrowRight size={15} aria-hidden="true" /></button>
-    {installKind !== 'none' && <button type="button" className="install-app-action" onClick={onInstall}>{installKind === 'ios' ? 'Add to Home Screen help' : 'Install App'}</button>}
-    {session?.kind === 'account' && <><span className="header-profile" title="Saved on this browser">{profile?.email || 'Local profile'} <small>Saved on this browser</small></span><button type="button" className="header-logout" disabled={!onLogout} onClick={onLogout}>Log out</button></>}
-    {session?.kind === 'guest' && <span className="header-profile">Guest session</span>}
-    <button type="button" className="header-feedback" onClick={onFeedback}>Report a bug</button>
-  </nav>;
-}
 
 export function InstallGuide({ open, onClose, ios }) {
   const dialogRef = useRef(null);
@@ -106,7 +94,7 @@ export function LegalPage({ page, onBack, onClearCache, cacheStatus, onFeedback,
       ['What is stored', 'Profiles use a random per-profile salt and PBKDF2-HMAC-SHA-256 verifier. Saved views contain only a supported screen, included sample and selected record. Private keys, source files, captures, report text and payloads are not stored by the profile feature. Jobs store each seal’s job reference, package name, file count and size, receipt message and time, never file contents or private keys. The password verifier does not encrypt these other browser records.'],
       ['What is cached', 'After the first successful online preparation, the app shell, local styles/scripts, PDF chunk, C++/OpenSSL Wasm verifier, worker and the small included integrity sample with its receipts and fixture key are cached. The 28.9 MiB full PX4 sample is not part of offline preparation. Other public samples may be cached when available. User-selected files and generated reports are never cached.'],
       ['Offline limits', 'Local verification and report downloads can work offline when the prepared shell and sample are still in browser cache. First-time offline visits cannot download the app or sample. External imports, feedback drafts and network updates require a connection. Browser eviction or storage failure can remove offline readiness.'],
-      ['Profiles and recovery', 'Guest state is separate from each profile. Saved views are local convenience, not encrypted storage or server authentication. Removing your active profile clears its verifier, saved view and jobs; log out clears active in-memory work but retains intentionally saved views and jobs. No remote recovery service is connected.'],
+      ['Profiles and recovery', 'Guest state is separate from each profile. Saved views are local convenience, not encrypted storage or server authentication. Removing your active profile clears its verifier, saved view and jobs; closing a profile clears active in-memory work but retains intentionally saved views and jobs. No remote recovery service is connected.'],
       ['Remove saved data', 'Use the active profile menu and choose “Remove local profile, saved view and jobs.” The shared FlightSeal worker can remove only FlightSeal-owned caches while leaving other apps’ caches alone. On this GitHub Pages host, browser “clear all site data” applies to the shared origin and may remove other apps’ local data too.'],
     ] },
   }[page];

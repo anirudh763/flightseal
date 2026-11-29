@@ -91,7 +91,7 @@ const humanStatus = (status) => ({
   'bad-header': ['Not a supported .fseal log', 'bad'], 'torn-tail': ['Torn final record', 'warn'],
   incomplete: ['Incomplete', 'warn'], tampered: ['Tampered', 'bad'], unverified: ['Unverified', 'warn'],
 }[status] || [String(status || 'Unknown'), 'warn']);
-const titleFor = (screen) => ({ landing: 'HashWing', signup: 'Create account', login: 'Log in', privacy: 'Privacy', terms: 'Terms of Use', security: 'Security & Offline Data', settings: 'Settings', 'not-found': 'Page not found' }[screen] || NAV.find(([key]) => key === screen)?.[1] || 'Not found');
+const titleFor = (screen) => ({ landing: 'HashWing', signup: 'New local profile', login: 'Local profile', privacy: 'Privacy', terms: 'Terms of Use', security: 'Security & Offline Data', settings: 'Settings', 'not-found': 'Page not found' }[screen] || NAV.find(([key]) => key === screen)?.[1] || 'Not found');
 const loginHash = (returnTo = '') => `#/login${returnTo ? `?returnTo=${encodeURIComponent(safeReturnRoute(returnTo))}` : ''}`;
 function activeLocalSession() {
   try { return getLocalSession(); } catch { return null; }
@@ -1289,10 +1289,31 @@ function App() {
       pickCheckFile(proof.log, true);
       setProofInput(proof);
       setCheckText(proof.text);
+      return proof;
     } catch (cause) {
       if (revision === proofPickRevision.current) failCheck('check-file', cause.message);
     }
   };
+  // "Try a sample": #/app/verify?sample=support-case loads the synthetic HW-TRIAL-001 case (docs/trial/hw-trial-001)
+  // into the ordinary check, with its originals, and the check runs as if the files had been chosen by hand.
+  const [caseSample, setCaseSample] = useState(null); // { proof, originals } while the sample is the loaded bundle
+  const [caseSampleError, setCaseSampleError] = useState('');
+  const [caseSampleTry, setCaseSampleTry] = useState(0);
+  const caseSampleWanted = route.kind === 'workspace' && route.screen === 'verify' && route.params.get('sample') === 'support-case';
+  const caseSampleActive = !!caseSample && proofInput === caseSample.proof;
+  useEffect(() => {
+    if (!caseSampleWanted) { if (caseSample) { setCaseSample(null); if (proofInput === caseSample.proof) void pickProofInput(null); } setCaseSampleError(''); return undefined; }
+    if (caseSampleActive) return undefined;
+    if ((proofInput || checkFile || manifestCheckActive) && !window.confirm('Load the sample support case? This replaces the files chosen on Verify in this tab.')) return undefined;
+    let live = true;
+    setCaseSampleError('');
+    const base = '/flightseal/trial/hw-trial-001/';
+    const get = async (path, name) => { const response = await fetch(base + path); if (!response.ok) throw new Error(`${path} returned ${response.status}`); return new File([await response.blob()], name); };
+    Promise.all([get('HW-TRIAL-001.hashwing.zip', 'HW-TRIAL-001.hashwing.zip'), get('operator/flight.tlog', 'flight.tlog'), get('reviewer/inspection-note.txt', 'inspection-note.txt')])
+      .then(async ([bundle, ...originals]) => { if (!live) return; const proof = await pickProofInput(bundle); if (live && proof) setCaseSample({ proof, originals }); })
+      .catch(() => { if (live) setCaseSampleError("The sample couldn't be loaded. Check your connection, then try again."); });
+    return () => { live = false; };
+  }, [caseSampleWanted, caseSampleTry]); // eslint-disable-line react-hooks/exhaustive-deps
   // The key that checks the signature: one typed under More options, else the one in the message. A chosen company
   // is checked against the signer's fingerprint and never silently dropped (see companyFingerprint).
   const checkAnchorKey = (stated) => checkKey.trim().toLowerCase() || stated;
@@ -1457,7 +1478,7 @@ function App() {
 
   const finishAuthentication = async (profile, requestedRoute, importGuest, submittedEpoch) => {
     if (submittedEpoch !== authEpochRef.current) return { error: 'This sign-in was canceled because the local session changed. Try again.' };
-    if (hasUnsavedWork) return { error: 'This tab has work that is not saved yet. Download it first, then sign in.' };
+    if (hasUnsavedWork) return { error: 'This tab has work that is not saved yet. Download it first, then open the profile.' };
     const guestContext = activeSession?.kind === 'guest' && importGuest && currentSample
       ? { screen: workspaceScreenRef.current, sample: currentSample, record: selectedRecord } : null;
     try {
@@ -1771,16 +1792,28 @@ function App() {
   const quickStartStorageKey = `flightseal_quickstart_${quickStartScope}_v1`;
   const installKind = installPrompt ? 'prompt' : detectInstallKind();
 
-  if (route.kind === 'legal') return <><header className="auth-header"><a className="landing-brand" href="#/"><span className="brand-mark" aria-hidden="true">H</span><span>HashWing</span></a><nav className="auth-persistent-actions" aria-label="Account and workspace"><a href="#/login">Log in</a><a href="#/signup">Create account</a><a href="#/app/sandbox">Launch Workspace</a></nav></header><LegalPage page={route.page} onBack={() => setHashRoute('#/')} onClearCache={() => { navigator.serviceWorker?.controller?.postMessage({ type: 'CLEAR_FLIGHTSEAL_CACHES' }); setOfflineReady(false); setOfflineStatus('FlightSeal-owned caches were requested for removal. Other apps’ caches are left alone.'); }} cacheStatus={offlineStatus} onFeedback={() => setFeedbackDialogOpen(true)} onInstall={installApp} onRestartQuickStart={() => { setQuickStartDismissed(false); try { localStorage.removeItem(quickStartStorageKey); } catch {} setHashRoute(routeHash('sandbox')); }} /><InstallGuide open={installDialogOpen} onClose={() => setInstallDialogOpen(false)} ios={installKind === 'ios'} /><FeedbackDialog key={`feedback-${privateResetVersion}`} open={feedbackDialogOpen} onClose={() => setFeedbackDialogOpen(false)} route={route.route} /></>;
+  const checkInputs = <>
+          <label className="field-label" htmlFor="check-file">Proof bundle or sealed file <span>(.zip, .fseal)</span></label>
+          <input id="check-file" type="file" accept=".zip,.fseal,application/zip,application/octet-stream" aria-invalid={fieldError('check-file') ? 'true' : undefined} aria-describedby={fieldError('check-file') ? 'check-file-error' : undefined} onChange={(e) => void pickProofInput(e.target.files?.[0] || null)} />
+          {fieldError('check-file') && <p id="check-file-error" className="field-hint field-error">{fieldError('check-file')}</p>}
+          <div hidden={proofInput?.log === checkFile}><label className="field-label" htmlFor="check-text">Receipt message</label>
+          <textarea id="check-text" className="mono-input" rows={6} value={checkText} spellCheck="false" aria-invalid={fieldError('check-text') ? 'true' : undefined} aria-describedby={`check-text-hint${fieldError('check-text') ? ' check-text-error' : ''}`} onChange={(e) => { invalidateCheck(); setCheckText(e.target.value); setProtectResult(null); setRestored(null); setError(''); setCheckError(null); }} />
+          <p id="check-text-hint" className="field-hint">Paste the whole message you were sent when the files were sealed, not one that arrives with the files now.</p>
+          {fieldError('check-text') && <p id="check-text-error" className="field-hint field-error">{fieldError('check-text')}</p>}</div>
+          {checkPins.length ? <><label className="field-label" htmlFor="check-company">Trusted company <span>(optional)</span></label>
+            <select id="check-company" value={checkCompany} onChange={(e) => { invalidateCheck(); setProtectResult(null); setRestored(null); setCheckCompany(e.target.value); }}><option value="">Not chosen: look the key up in my list</option>{checkPins.map((pin) => <option key={pin.name} value={pin.name}>{pin.name}</option>)}</select></>
+            : <><p className="field-label">Trusted company</p><p className="field-hint">No trusted companies yet. <a href={workspaceHref('help')} onClick={(e) => { if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return; e.preventDefault(); navigate('help'); }}>Add one on Trust</a></p></>}
+  </>;
+  if (route.kind === 'legal') return <><header className="auth-header"><a className="landing-brand" href="#/"><span className="brand-mark" aria-hidden="true">H</span><span>HashWing</span></a><nav className="auth-persistent-actions" aria-label="Workspace"><a href="#/app/sandbox">Launch Workspace</a></nav></header><LegalPage page={route.page} onBack={() => setHashRoute('#/')} onClearCache={() => { navigator.serviceWorker?.controller?.postMessage({ type: 'CLEAR_FLIGHTSEAL_CACHES' }); setOfflineReady(false); setOfflineStatus('FlightSeal-owned caches were requested for removal. Other apps’ caches are left alone.'); }} cacheStatus={offlineStatus} onFeedback={() => setFeedbackDialogOpen(true)} onInstall={installApp} onRestartQuickStart={() => { setQuickStartDismissed(false); try { localStorage.removeItem(quickStartStorageKey); } catch {} setHashRoute(routeHash('sandbox')); }} /><InstallGuide open={installDialogOpen} onClose={() => setInstallDialogOpen(false)} ios={installKind === 'ios'} /><FeedbackDialog key={`feedback-${privateResetVersion}`} open={feedbackDialogOpen} onClose={() => setFeedbackDialogOpen(false)} route={route.route} /></>;
 
   const rescueNotice = rescue && <section className="rescue-notice" aria-label="Unsaved work">
-    <p role="status">{rescue.reason === 'other-tab' ? 'You were logged out in another tab. This tab kept work that was not saved yet.' : 'Your workspace session ended. This tab kept work that was not saved yet.'} It stays only until you close this tab.</p>
+    <p role="status">{rescue.reason === 'other-tab' ? 'Your local profile was closed in another tab. This tab kept work that was not saved yet.' : 'Your workspace session ended. This tab kept work that was not saved yet.'} It stays only until you close this tab.</p>
     {unsavedControl}
     {discardAsk ? <><p role="alert">This deletes the only copy of this work.</p>
       <div className="actions-row"><button type="button" className="button secondary" onClick={() => { setRescue(null); setDiscardAsk(false); setUnsavedAsk(null); }}>Delete it</button><button type="button" className="button secondary" onClick={() => setDiscardAsk(false)}>Keep it</button></div></>
       : <div className="actions-row"><button type="button" className="button secondary" onClick={() => setDiscardAsk(true)}>Discard</button></div>}
   </section>;
-  if (route.kind === 'landing') return <FrontDoor notice={rescueNotice} key={privateResetVersion} sampleHref={routeHash('sandbox', { sample: currentSample || 'intact' })} installKind={installKind} onInstall={installApp} onFeedback={() => setFeedbackDialogOpen(true)} installOpen={installDialogOpen} onInstallClose={() => setInstallDialogOpen(false)} feedbackOpen={feedbackDialogOpen} onFeedbackClose={() => setFeedbackDialogOpen(false)} route={route.route} />;
+  if (route.kind === 'landing') return <FrontDoor notice={rescueNotice} key={privateResetVersion} sampleHref={routeHash('verify', { sample: 'support-case' })} installKind={installKind} onInstall={installApp} onFeedback={() => setFeedbackDialogOpen(true)} installOpen={installDialogOpen} onInstallClose={() => setInstallDialogOpen(false)} feedbackOpen={feedbackDialogOpen} onFeedbackClose={() => setFeedbackDialogOpen(false)} route={route.route} />;
   if (route.kind === 'signup' || route.kind === 'login') return <AuthPage
     key={privateResetVersion}
     mode={route.kind}
@@ -1847,7 +1880,7 @@ function App() {
       <button type="button" className="rail-menu" aria-expanded={menuOpen} aria-controls="primary-nav" onClick={() => setMenuOpen((open) => !open)}><Menu size={16} aria-hidden="true" />Menu</button>
       <nav id="primary-nav" className={`nav${menuOpen ? ' open' : ''}`} aria-label="Primary navigation">
         {(productMode ? CANONICAL_NAV : PRIMARY_NAV).map(navLink)}
-        {!productMode && <details ref={moreRef} className="nav-more" onKeyDown={closeDisclosure}><summary>More tools</summary>{MORE_NAV.map(navLink)}</details>}
+        {!productMode && <details ref={moreRef} className="nav-more" onKeyDown={closeDisclosure}><summary>More tools</summary>{MORE_NAV.map(navLink)}{activeSession?.kind !== 'account' && <a href="#/login"><UserRound size={16} strokeWidth={1.8} aria-hidden="true" />Local profile</a>}</details>}
       </nav>
       <div className="rail-foot"><span className="local-dot" aria-hidden="true" />Local files</div>
     </aside>
@@ -1856,7 +1889,7 @@ function App() {
       <h1 id={`page-${screen}`} tabIndex="-1">{pageTitle}</h1>
       <div className="command-actions">
         {__REGISTRY_URL__ && !canonicalPage && <RegistryBoundary><RegistryBarLink href={workspaceHref('help')} onOpen={(e) => { if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return; e.preventDefault(); navigate('help'); }} /></RegistryBoundary>}
-        {!canonicalPage && screen !== 'settings' && profileControls}
+        {!canonicalPage && screen !== 'settings' && activeSession?.kind === 'account' && profileControls}
       </div>
     </header>
     <section hidden={hideWorkbenchStrip} className="session-strip" aria-label="Current session">
@@ -1996,17 +2029,9 @@ function App() {
       {/* Always mounted (hidden elsewhere), so a running check of large files survives a visit to another page. */}
       <div className="screen verify-files" hidden={screen !== 'verify' || shownVerifyMode !== 'files'}>
         <section className="panel verify-check" aria-labelledby="check-title"><div className="panel-head"><ShieldCheck aria-hidden="true" size={18} /><h2 id="check-title">Check files</h2></div><div className="panel-body">
-          <label className="field-label" htmlFor="check-file">Proof bundle or sealed file <span>(.zip, .fseal)</span></label>
-          <input id="check-file" type="file" accept=".zip,.fseal,application/zip,application/octet-stream" aria-invalid={fieldError('check-file') ? 'true' : undefined} aria-describedby={fieldError('check-file') ? 'check-file-error' : undefined} onChange={(e) => void pickProofInput(e.target.files?.[0] || null)} />
-          {fieldError('check-file') && <p id="check-file-error" className="field-hint field-error">{fieldError('check-file')}</p>}
-          <div hidden={proofInput?.log === checkFile}><label className="field-label" htmlFor="check-text">Receipt message</label>
-          <textarea id="check-text" className="mono-input" rows={6} value={checkText} spellCheck="false" aria-invalid={fieldError('check-text') ? 'true' : undefined} aria-describedby={`check-text-hint${fieldError('check-text') ? ' check-text-error' : ''}`} onChange={(e) => { invalidateCheck(); setCheckText(e.target.value); setProtectResult(null); setRestored(null); setError(''); setCheckError(null); }} />
-          <p id="check-text-hint" className="field-hint">Paste the whole message you were sent when the files were sealed, not one that arrives with the files now.</p>
-          {fieldError('check-text') && <p id="check-text-error" className="field-hint field-error">{fieldError('check-text')}</p>}</div>
-          {checkPins.length ? <><label className="field-label" htmlFor="check-company">Trusted company <span>(optional)</span></label>
-            <select id="check-company" value={checkCompany} onChange={(e) => { invalidateCheck(); setProtectResult(null); setRestored(null); setCheckCompany(e.target.value); }}><option value="">Not chosen: look the key up in my list</option>{checkPins.map((pin) => <option key={pin.name} value={pin.name}>{pin.name}</option>)}</select></>
-            : <><p className="field-label">Trusted company</p><p className="field-hint">No trusted companies yet. <a href={workspaceHref('help')} onClick={(e) => { if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return; e.preventDefault(); navigate('help'); }}>Add one on Trust</a></p></>}
-          {checkIsList ? <ManifestCheck bundleReport={proofInput && proofInput.log === checkFile ? proofInput.report : null} sealed={checkFile} text={checkText} fromLink={!!shareToken} recordCheck={recordCheck} anchor={listKey.anchor} keyConflict={listKey.keyConflict} company={checkCompany} companyFingerprint={companyFingerprint()} options={checkOptions} fieldError={checkError} onFieldError={(field, message) => field ? failCheck(field, message) : setCheckError(null)} trustHref={workspaceHref('help')} onTrust={toTrust} onActiveChange={setManifestCheckActive} /> : <>
+          {!caseSampleActive && checkInputs}
+          {caseSampleError && <p className="inline-notice" role="alert">{caseSampleError} <button type="button" className="button secondary" onClick={() => setCaseSampleTry((n) => n + 1)}>Try again</button></p>}
+          {checkIsList ? <ManifestCheck preset={caseSampleActive ? caseSample.originals : null} collapsed={caseSampleActive} head={caseSampleActive ? checkInputs : null} bundleReport={proofInput && proofInput.log === checkFile ? proofInput.report : null} sealed={checkFile} text={checkText} fromLink={!!shareToken} recordCheck={recordCheck} anchor={listKey.anchor} keyConflict={listKey.keyConflict} company={checkCompany} companyFingerprint={companyFingerprint()} options={checkOptions} fieldError={checkError} onFieldError={(field, message) => field ? failCheck(field, message) : setCheckError(null)} trustHref={workspaceHref('help')} onTrust={toTrust} onActiveChange={setManifestCheckActive} /> : <>
             {checkOptions}
             <button className="button primary" type="button" disabled={!checkFile || !checkText.trim() || !!busy} aria-describedby={checkWhy ? 'check-why' : undefined} onClick={runProtectCheck}>Check files</button>
             {checkWhy && <p id="check-why" className="field-hint">{checkWhy}</p>}
@@ -2031,7 +2056,7 @@ function App() {
         </div></section>
       </div>
       {screen === 'verify' && shownVerifyMode === 'files' && <section className="screen verify-more" aria-label="Other checks">
-        <p className="verify-sample"><a className="standalone-link" href={workspaceHref('sandbox', { sample: 'intact' })} onClick={(e) => { if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return; e.preventDefault(); navigate('sandbox', { sample: 'intact' }); }}>Try a sample</a></p>
+        <p className="verify-sample"><a className="standalone-link" href={routeHash('verify', { sample: 'support-case' })}>Try a sample</a></p>
                 <details ref={advancedRef} className="report-details verify-advanced" onKeyDown={closeDisclosure}><summary><span id="verify-title">More options: check a flight log with a receipts file</span> <ChevronDown size={17} aria-hidden="true" /></summary><div className="panel-body input-grid"><div><label className="field-label" htmlFor="log-input">HashWing / FlightSeal .fseal log <span>(up to {fmtBytes(MAX_UI_BYTES)})</span></label><input id="log-input" type="file" accept=".fseal,application/octet-stream" onChange={(e) => chooseLog(e.target.files?.[0] || null)} /></div><div><label className="field-label" htmlFor="receipt-input">Witness receipts <span>(optional)</span></label><input id="receipt-input" ref={receiptInputRef} type="file" accept=".receipts,text/plain" aria-invalid={receiptInputError ? 'true' : undefined} aria-describedby={receiptInputError ? 'receipt-input-error' : undefined} onChange={(e) => chooseReceipts(e.target.files?.[0] || null)} />{receiptLoading && <p className="field-hint" role="status">Reading receipts…</p>}{receiptInputError && <p id="receipt-input-error" className="field-hint receipt-error">{receiptInputError}</p>}{receiptSelected && <button className="button secondary remove-receipts" type="button" onClick={removeReceipts}>Remove receipts</button>}</div><div className="field-wide"><label className="field-label" htmlFor="trusted-key">Public key for receipt check <span>(64 lowercase hexadecimal digits)</span></label><input id="trusted-key" className="mono-input" value={keyText} onChange={(e) => { invalidateCheck(); setKeyText(e.target.value); }} autoComplete="off" spellCheck="false" /><TrustedKeyPinControls value={keyText} onUse={(value) => { invalidateCheck(); setKeyText(value); }} /></div><div className="field-wide actions-row"><button className="button secondary" type="button" disabled={!logFile || logFile.size > MAX_UI_BYTES || receiptLoading || !!receiptInputError || !!busy} onClick={verifyPicked}>Run check</button><button className="button secondary" type="button" disabled={!!busy} onClick={() => loadDemo(false)}>Load included 800-record demo</button></div></div></details>
         {result && !protectView && <ResultPanel result={result} resultTitle={resultTitle} reportText={reportText} onDownloadText={() => download('hashwing-verification-report.txt', reportText)} onDownloadMarkdown={() => download('hashwing-evidence-report.md', reportMarkdown, 'text/markdown;charset=utf-8')} onDownloadJson={() => download('hashwing-verification-report.json', reportJson, 'application/json')} onNavigate={navigate} onShare={() => setShareDialogOpen(true)} trust={shownTrust} />}
       </section>}
@@ -2077,22 +2102,23 @@ function AuthPage({ mode, returnTo, guestCanImport, currentSampleName, outputNee
   };
   return <div className="auth-page">
     <SkipLink targetId="auth-main" />
-    <header className="auth-header"><a className="landing-brand" href="#/"><span className="brand-mark" aria-hidden="true">H</span><span>HashWing</span></a><nav className="auth-persistent-actions" aria-label="Account and workspace"><a href="#/login">Log in</a><a href="#/signup">Create account</a><a href="#/app/sandbox">Launch Workspace</a></nav><a href="#/">Home</a></header>
+    <header className="auth-header"><a className="landing-brand" href="#/"><span className="brand-mark" aria-hidden="true">H</span><span>HashWing</span></a><nav className="auth-persistent-actions" aria-label="Workspace"><a href="#/app/sandbox">Launch Workspace</a></nav><a href="#/">Home</a></header>
     <main id="auth-main" className={`auth-layout${creating ? ' auth-signup' : ''}`} tabIndex="-1">
       <section className="auth-context"><span className="landing-kicker">Local profile</span><h1>{creating ? 'Keep your workspace context.' : 'Return to your saved view.'}</h1><p>Profiles are stored only in this browser. They help restore an included-sample view; they do not upload files or create a cloud account.</p><ul><li><Check size={16} aria-hidden="true" />All HashWing tools stay free.</li><li><Check size={16} aria-hidden="true" />Flight logs, receipts and keys are not saved in a profile.</li><li><Check size={16} aria-hidden="true" />Passwords use a salted PBKDF2 verifier on this device.</li></ul><a href="#/app/help">Read local handling and trust limits <ArrowRight size={14} aria-hidden="true" /></a></section>
-      <section className="auth-form-wrap" aria-labelledby={`page-${mode}`}><div className="auth-form-card"><p className="landing-kicker">{creating ? 'Create a local account' : 'Log in on this device'}</p><h2 id={`page-${mode}`} tabIndex="-1">{creating ? 'Create account' : 'Log in'}</h2><form onSubmit={submit} noValidate>
-        {outputNeedsAck && <div className="auth-output-warning" role="alert"><p>This tab has work that is not saved yet. Download it before you sign in.</p>{unsavedControl}<button type="button" className="auth-return-workspace" onClick={onReturnToWorkspace}>Return to workspace</button></div>}
+      <section className="auth-form-wrap" aria-labelledby={`page-${mode}`}><div className="auth-form-card"><p className="landing-kicker">{creating ? 'New on this device' : 'Saved on this device'}</p><h2 id={`page-${mode}`} tabIndex="-1">{creating ? 'Create a local profile' : 'Open a local profile'}</h2><form onSubmit={submit} noValidate>
+        {outputNeedsAck && <div className="auth-output-warning" role="alert"><p>This tab has work that is not saved yet. Download it before you open a profile.</p>{unsavedControl}<button type="button" className="auth-return-workspace" onClick={onReturnToWorkspace}>Return to workspace</button></div>}
         <div className="auth-field"><label htmlFor="auth-email">Email</label><input id="auth-email" type="email" name="email" autoComplete="email" inputMode="email" maxLength="254" required value={email} onChange={(event) => setEmail(event.target.value)} /></div>
         <div className="auth-field"><label htmlFor="auth-password">Password</label><div className="auth-password-wrap"><input id="auth-password" type={showPassword ? 'text' : 'password'} name="password" autoComplete={creating ? 'new-password' : 'current-password'} minLength="12" maxLength="128" required value={password} onChange={(event) => setPassword(event.target.value)} aria-describedby="password-help" /><button type="button" className="password-toggle" aria-label={showPassword ? 'Hide password' : 'Show password'} aria-pressed={showPassword} onClick={() => setShowPassword((value) => !value)}>{showPassword ? 'Hide' : 'Show'}</button></div><small id="password-help">Use 12–128 characters. Paste and password managers are supported.</small></div>
         {creating && <div className="auth-field"><label htmlFor="auth-confirm">Confirm password</label><input id="auth-confirm" type={showPassword ? 'text' : 'password'} name="confirm-password" autoComplete="new-password" minLength="12" maxLength="128" required value={confirm} onChange={(event) => setConfirm(event.target.value)} /></div>}
         {creating && guestCanImport && <label className="guest-import"><input type="checkbox" checked={importGuest} onChange={(event) => setImportGuest(event.target.checked)} /><span>Import this guest session's included-sample view ({currentSampleName || 'current sample'}). No file, key or payload is copied.</span></label>}
         {error && <p className="auth-error" role="alert">{error}</p>}
         {pending && <p className="auth-pending" role="status">{creating ? 'Creating local profile…' : 'Checking local profile…'}</p>}
-        <button className="auth-submit" type="submit" disabled={pending || outputNeedsAck}>{creating ? 'Create account' : 'Log in'} <ArrowRight size={16} aria-hidden="true" /></button>
+        <button className="auth-submit" type="submit" disabled={pending || outputNeedsAck}>{creating ? 'Create profile' : 'Open profile'} <ArrowRight size={16} aria-hidden="true" /></button>
       </form>
-      <div className="auth-switch">{creating ? <>Already have a local profile? <a href="#/login">Log in</a></> : <>New on this device? <a href="#/signup">Create account</a></>}</div>{guestCanImport && <button type="button" className="auth-return-workspace" onClick={onReturnToWorkspace}>Cancel and return to guest workspace</button>}
+      <div className="auth-switch">{creating ? <>Already have a local profile? <a href={`#/login${returnTo ? `?returnTo=${encodeURIComponent(returnTo)}` : ''}`}>Open it</a></> : <>New on this device? <a href={`#/signup${returnTo ? `?returnTo=${encodeURIComponent(returnTo)}` : ''}`}>Create a local profile</a></>}</div>{guestCanImport && <button type="button" className="auth-return-workspace" onClick={onReturnToWorkspace}>Cancel and return to guest workspace</button>}
       <button className="auth-demo" type="button" disabled={outputNeedsAck} onClick={() => { if (onDemo() === false) setError('Download your unsaved work first.'); }}><FlaskConical size={16} aria-hidden="true" />Continue with Demo</button>
       <p className="auth-recovery-note">No email, password-reset or cloud service is connected. If this browser's profile data is cleared, the profile cannot be recovered.</p>
+      {!creating && <details className="report-details auth-restore" onKeyDown={closeDisclosure}><summary>Restore an encrypted backup <ChevronDown size={17} aria-hidden="true" /></summary><EncryptedBackupControls isOwnerCurrent={isCurrent} profileId={null} /></details>}
       </div></section>
     </main>
     <FooterLinks onFeedback={onFeedback} onInstall={onInstall} />
@@ -2329,7 +2355,7 @@ function EncryptedBackupControls({ profileId, isOwnerCurrent }) {
     try {
       await commitBackupRestore(payload, globalThis.localStorage, { isCurrent });
       if (!isCurrent()) return;
-      setStatus(`Restored local profile ${preview.email}. Log in on this device to open its saved view.`);
+      setStatus(`Restored local profile ${preview.email}. Open it under Local profile to see its saved view.`);
       setPayload(null); setPreview(null); setFile(null);
     } catch (cause) { if (isCurrent()) setStatus(cause?.message || 'Restore failed. Existing data was not intentionally overwritten.'); }
     finally { if (isCurrent()) setBusy(false); }
@@ -2352,9 +2378,9 @@ function ProfileMenu({ isCurrent, session, profile, currentSample, savedContext,
   const menuRef = useRef(null);
   const account = session?.kind === 'account';
   const email = profile?.email || 'Local profile';
-  // AC-61: one menu, "Profile on this device". It shows the open profile's email; company sign-in lives only on Trust.
+  // AC-61, revised: the header menu appears only while a local profile or demo session is open; otherwise "Local profile" sits under More tools.
   return <details className="profile-menu" ref={menuRef} onKeyDown={closeDisclosure}>
-    <summary aria-label={account ? `Profile on this device: ${email}` : 'Profile on this device'}><UserRound size={15} aria-hidden="true" /><span>{account ? email : 'Profile on this device'}</span><ChevronDown size={14} aria-hidden="true" /></summary>
+    <summary aria-label={account ? `Local profile: ${email}` : 'Local profile'}><UserRound size={15} aria-hidden="true" /><span>{account ? email : 'Local profile'}</span><ChevronDown size={14} aria-hidden="true" /></summary>
     <div className="profile-menu-panel">
       <p className="profile-menu-identity"><strong>{account ? email : session?.kind === 'guest' ? 'Demo session' : 'Guest'}</strong><span>{account ? 'Local profile' : session?.kind === 'guest' ? 'Separate from every local profile' : 'No local profile open'}</span></p>
       <p className="profile-menu-note">Profiles live in this browser. They are not company accounts.</p>
@@ -2365,10 +2391,10 @@ function ProfileMenu({ isCurrent, session, profile, currentSample, savedContext,
         <button type="button" onClick={onRestore} disabled={!savedContext}>Restore saved view{savedContext ? ` · ${savedContext.screen}` : ''}</button>
         {(savedContext || savedContextError) && <button type="button" onClick={onDeleteSaved}>{savedContextError ? 'Remove damaged saved view' : 'Remove saved view'}</button>}
         <p className="profile-menu-note">Files, receipts, keys and payloads are not saved.</p>
-        {hasUnacknowledgedOutput && <><p className="profile-menu-message" role="alert">This tab has work that is not saved yet. Download it before you log out.</p>{unsavedControl}</>}
+        {hasUnacknowledgedOutput && <><p className="profile-menu-message" role="alert">This tab has work that is not saved yet. Download it before you close the profile.</p>{unsavedControl}</>}
         {savedContextError && <p className="profile-menu-message" role="alert">{savedContextError}</p>}
         {message && <p className="profile-menu-message" role="status">{message}</p>}
-        <button type="button" className="profile-logout" disabled={hasUnacknowledgedOutput} onClick={onLogout}>Log out</button><button type="button" className="profile-remove" disabled={hasUnacknowledgedOutput} onClick={onRemoveProfile}>Remove local profile, saved view and jobs</button>
+        <button type="button" className="profile-logout" disabled={hasUnacknowledgedOutput} onClick={onLogout}>Close profile</button><button type="button" className="profile-remove" disabled={hasUnacknowledgedOutput} onClick={onRemoveProfile}>Remove local profile, saved view and jobs</button>
       </> : <>
         <button type="button" onClick={() => onNavigateAuth('login')}>Use a local profile</button>
         <button type="button" onClick={() => onNavigateAuth('signup')}>Create a local profile</button>
@@ -2799,7 +2825,9 @@ function ItemNote({ note, showLanding }) {
 }
 // The list (manifest) half of Verify's files form. The sealed file, message and key come from the form in App;
 // this holds the originals, the hashing and the result, and stays mounted so a running check survives navigation.
-function ManifestCheck({ bundleReport, sealed, text, fromLink, recordCheck, anchor, keyConflict, company, companyFingerprint, options, fieldError, onFieldError, trustHref, onTrust, onActiveChange }) {
+// preset: originals to check automatically once the bundle and message are in place (the "Try a sample" case).
+// collapsed: put the inputs (head plus this component's own) behind one closed disclosure so the result leads.
+function ManifestCheck({ bundleReport, sealed, text, fromLink, recordCheck, anchor, keyConflict, company, companyFingerprint, options, fieldError, onFieldError, trustHref, onTrust, onActiveChange, preset = null, collapsed = false, head = null }) {
   const [locals, setLocals] = useState([]);
   const [progress, setProgress] = useState(null);
   const [running, setRunning] = useState(false);
@@ -2888,6 +2916,11 @@ function ManifestCheck({ bundleReport, sealed, text, fromLink, recordCheck, anch
       else onFieldError('check-originals', cause?.message || 'Something went wrong. Press Check files again.');
     } finally { if (controllerRef.current === controller) { controllerRef.current = null; setRunning(false); setProgress(null); } }
   };
+  // The sample's originals load once its bundle and message are set, then the ordinary check runs on them.
+  const presetDone = useRef(null);
+  useEffect(() => { if (preset && sealed && text.trim() && presetDone.current !== preset) { presetDone.current = preset; setLocals(preset); } }, [preset, sealed, text]);
+  const presetRun = useRef(null);
+  useEffect(() => { if (preset && locals === preset && presetRun.current !== preset && !running) { presetRun.current = preset; void run(); } }, [locals, preset]); // eslint-disable-line react-hooks/exhaustive-deps
   const comparison = outcome?.verified ? outcome.comparison : null;
   const checked = outcome && (outcome.verified ? verdict({ signed: true, trust: outcome.trust, items: comparison.items, extras: comparison.extras }) : (outcome.mismatch ? verdict({ signed: true, trust: outcome.trust, company: { name: outcome.mismatch, matches: false } }) : verdict({ signed: false, reason: outcome.reason })));
   // AC-37: shown only once a share link's record has settled; it can only lower the result.
@@ -2912,35 +2945,54 @@ function ManifestCheck({ bundleReport, sealed, text, fromLink, recordCheck, anch
     ...comparison.extras.map((extra) => ({ key: `extra-${extra.local}`, name: extra.name, status: 'not-in-manifest', bytes: extra.bytes, sha256: extra.sha256 })),
   ] : [];
   const error = fieldError?.field === 'check-originals' ? fieldError.message : '';
-  return <>
+  const checkButton = <>
+    <button className="button primary" type="button" disabled={!sealed || !text.trim() || running} aria-describedby={!text.trim() ? 'check-why' : undefined} onClick={run}>Check files</button>
+    {!text.trim() && <p id="check-why" className="field-hint">Paste the receipt message</p>}
+  </>;
+  const controls = <>
+    {head}
     <label className="field-label" htmlFor="check-originals">Originals <span>(the files the list names)</span></label>
-    <input id="check-originals" type="file" multiple disabled={running} aria-invalid={error ? 'true' : undefined} aria-describedby={error ? 'check-originals-error' : undefined} onChange={(e) => { clear(); onFieldError(null); setLocals([...(e.target.files || [])]); }} />
+    <input id="check-originals" type="file" multiple disabled={running} aria-invalid={error ? 'true' : undefined} aria-describedby={`${error ? 'check-originals-error' : ''}${preset && locals === preset ? ' check-originals-sample' : ''}`.trim() || undefined} onChange={(e) => { clear(); onFieldError(null); setLocals([...(e.target.files || [])]); }} />
+    {preset && locals === preset && <p id="check-originals-sample" className="field-hint">Sample originals: {preset.map((file) => file.name).join(', ')}</p>}
     {error && <p id="check-originals-error" className="field-hint field-error">{error}</p>}
     {options}
+  </>;
+  return <>
+    {collapsed && !fieldError ? <details className="report-details sample-inputs" onKeyDown={closeDisclosure}><summary>Files in this sample <ChevronDown size={17} aria-hidden="true" /></summary><div className="manifest-options-body">{controls}{checkButton}</div></details> : <>{controls}{checkButton}</>}
     {progress && <FileProgressList files={locals} progress={progress} idPrefix="manifest-check" label="Files being checked" onCancel={() => controllerRef.current?.abort()} />}
     {progress && <p className="visually-hidden" role="status">Reading file {progress.index + 1} of {locals.length}</p>}
     {running && !progress && <p role="status">Checking the sealed list…</p>}
-    <button className="button primary" type="button" disabled={!sealed || !text.trim() || running} aria-describedby={!text.trim() ? 'check-why' : undefined} onClick={run}>Check files</button>
-    {!text.trim() && <p id="check-why" className="field-hint">Paste the receipt message</p>}
     {message && <p className="field-hint" role="status">{message}</p>}
     {__REGISTRY_URL__ && outcome && recordPending && <p className="field-hint" role="status">Checking the share link…</p>}
     {result && <div className="manifest-outcome"><VerdictBlock result={result} focusKey={outcome.focus} trustHref={trustHref} onTrust={onTrust} downloads={outcome.verified ? downloads : []}
-      lines={outcome.mismatch ? [['Signature', 'Valid'], ['Trusted company', `Not signed by ${outcome.mismatch}'s key`], ...(TRUST_KIND[outcome.trust.status] === 'bad' ? [['Key trust', <TrustLine trust={outcome.trust} />]] : []), ...recordLines] : outcome.verified ? [['Signature', 'Valid'], ...(outcome.caseView ? [['Case completeness', outcome.caseView.summary]] : []), [outcome.proofReport ? 'Signer trust' : 'Key trust', <TrustLine trust={outcome.trust} />], [outcome.proofReport ? 'File integrity' : 'Files', <span className="mono-values">{countsLine(comparison.items, comparison.extras)}</span>], ['Receipt coverage', 'All items covered'], ...(registryLine ? [['Registry', registryLine.value]] : []), ...recordLines] : [['Signature', 'Not valid'], ...recordLines]}>
-      {outcome.verified && <>
-        {outcome.proofReport && <dl className="verdict-lines">
-          <div><dt>Case ID</dt><dd>{outcome.proofReport.caseId}</dd></div>
-          {outcome.caseView && <>
-            <div><dt>Case type</dt><dd>Inspection support</dd></div>
-            <div><dt>Software build · operator reported</dt><dd>{outcome.proofReport.softwareBuild}</dd></div>
-            <div><dt>Observed behavior · operator reported</dt><dd>{outcome.proofReport.observedBehavior}</dd></div>
-          </>}
-        </dl>}
-        {outcome.caseView && <section className="support-status" aria-labelledby="support-status-title">
-          <h3 id="support-status-title">Case completeness</h3>
+      lines={outcome.mismatch ? [['Signature', 'Valid'], ['Trusted company', `Not signed by ${outcome.mismatch}'s key`], ...(TRUST_KIND[outcome.trust.status] === 'bad' ? [['Key trust', <TrustLine trust={outcome.trust} />]] : []), ...recordLines] : outcome.verified && outcome.caseView ? [['Case completeness', outcome.caseView.summary], ['File integrity', <span className="mono-values">{countsLine(comparison.items, comparison.extras)}</span>], ['Signer trust', <TrustLine trust={outcome.trust} />], ...recordLines] : outcome.verified ? [['Signature', 'Valid'], [outcome.proofReport ? 'Signer trust' : 'Key trust', <TrustLine trust={outcome.trust} />], [outcome.proofReport ? 'File integrity' : 'Files', <span className="mono-values">{countsLine(comparison.items, comparison.extras)}</span>], ['Receipt coverage', 'All items covered'], ...(registryLine ? [['Registry', registryLine.value]] : []), ...recordLines] : [['Signature', 'Not valid'], ...recordLines]}>
+      {outcome.verified && outcome.caseView && <>
+        {/* A support case leads with its three results and the next request per artifact; the rest waits behind Details. */}
+        <section className="support-status" aria-labelledby="support-status-title">
+          <h3 id="support-status-title">By artifact</h3>
           <ul>{outcome.caseView.roles.map((role) => <li key={role.role} className={`support-${role.status}`}><strong>{role.label}:</strong> {role.text}{role.instruction && <span className="manifest-note">{role.instruction}</span>}</li>)}</ul>
           {outcome.caseView.inspection && <><p>{outcome.caseView.inspection.text}</p>
             {outcome.caseView.inspection.shown && outcome.caseView.inspection.findings.length > 0 && <ul aria-label="Inspection findings">{outcome.caseView.inspection.findings.map((f, i) => <li key={i}>{f.kind} at byte {f.offset}</li>)}</ul>}</>}
-        </section>}
+        </section>
+        <details className="report-details case-details" onKeyDown={closeDisclosure}><summary>Details <ChevronDown size={17} aria-hidden="true" /></summary>
+          <dl className="verdict-lines">
+            <div><dt>Signature</dt><dd>Valid</dd></div>
+            <div><dt>Receipt coverage</dt><dd>All items covered</dd></div>
+            {registryLine && <div><dt>Registry</dt><dd>{registryLine.value}</dd></div>}
+            <div><dt>Case ID</dt><dd>{outcome.proofReport.caseId}</dd></div>
+            <div><dt>Case type</dt><dd>Inspection support</dd></div>
+            <div><dt>Software build · operator reported</dt><dd>{outcome.proofReport.softwareBuild}</dd></div>
+            <div><dt>Observed behavior · operator reported</dt><dd>{outcome.proofReport.observedBehavior}</dd></div>
+          </dl>
+          <TimeFields fields={report.fields} />
+          <CompareTable rows={rows} label="Files compared with the list" />
+          {comparison.items.some((item) => item.status === 'missing' && !item.name) && <p className="field-hint">Files sealed without a name can only match or be missing.</p>}
+        </details>
+      </>}
+      {outcome.verified && !outcome.caseView && <>
+        {outcome.proofReport && <dl className="verdict-lines">
+          <div><dt>Case ID</dt><dd>{outcome.proofReport.caseId}</dd></div>
+        </dl>}
         <TimeFields fields={report.fields} />
         <CompareTable rows={rows} label="Files compared with the list" />
         {comparison.items.some((item) => item.status === 'missing' && !item.name) && <p className="field-hint">Files sealed without a name can only match or be missing.</p>}

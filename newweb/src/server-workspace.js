@@ -116,9 +116,9 @@
   }
   function clearSession(message){generation++;state.session=state.workspace=state.current=null;state.runs=[];state.snapshots=[];state.workspaces=[];state.dirty=state.busy=false;currentKey='';try{sessionStorage.removeItem('server-workspace-id');}catch{}bridge.onLogout?.();note(message);}
   async function logout() {
-    if(state.dirty&&!confirm('Log out? Download or save your unsynced work first.'))return;
+    if(state.dirty&&!confirm('Sign out? Download or save your unsynced work first.'))return;
     const ticket=++generation;
-    try{await api('session/logout',{method:'POST',body:{}});if(ticket!==generation)return;clearSession('Logged out. This session is revoked.');channel?.postMessage('logout');}
+    try{await api('session/logout',{method:'POST',body:{}});if(ticket!==generation)return;clearSession('Signed out. This session is revoked.');channel?.postMessage('logout');}
     catch(error){note(error.message);}
   }
   async function exportRun(run,format) {
@@ -147,7 +147,7 @@
     }catch(error){if(isCurrent())note('Open failed. '+error.message);}
   }
   channel?.addEventListener('message',async({data})=>{
-    if(data==='logout'){clearSession('Logged out in another tab. Current session is revoked.');}
+    if(data==='logout'){clearSession('Signed out in another tab. Current session is revoked.');}
     else if(data==='session')await init(false);
     else if(data==='records'&&state.session)try{await refresh();}catch(error){note(error.message);}
   });
@@ -168,7 +168,7 @@
       this.retry=button('Connect guest workspace',()=>init());this.controls.append(this.retry);
       this.saveButton=button('Save current run',save);this.controls.append(this.saveButton);
       this.snapshotButton=button('Create snapshot',snapshot);this.controls.append(this.snapshotButton);
-      this.logOut=button('Log out of server',logout);this.controls.append(this.logOut);
+      this.logOut=button('Sign out of server',logout);this.controls.append(this.logOut);
       this.select=node('select',null,{'aria-label':'Server workspace'});this.select.addEventListener('change',()=>select(this.select.value).catch(error=>note(error.message)));this.controls.append(this.select);
       this.summary=node('p','');this.append(this.summary);this.list=node('div',null,{class:'server-runs'});this.append(this.list);
       if(this.getAttribute('view')==='settings')this.buildSettings();
@@ -181,7 +181,7 @@
       const form=node('form',null);this.auth.append(form);
       const user=node('input',null,{name:'username',type:'email',autocomplete:'username',required:'',maxlength:'100'});const userLabel=node('label','Email');userLabel.append(user);
       const password=node('input',null,{name:'password',type:'password',autocomplete:'current-password',required:'',minlength:'12',maxlength:'128'});const passLabel=node('label','Password');passLabel.append(password);
-      const mode=node('select',null,{'aria-label':'Account action'});mode.append(node('option','Sign in',{value:'login'}),node('option','Create account',{value:'signup'}));mode.onchange=()=>password.autocomplete=mode.value==='signup'?'new-password':'current-password';
+      const mode=node('select',null,{'aria-label':'Account action'});mode.append(node('option','Sign in',{value:'login'}),node('option','New server account',{value:'signup'}));mode.onchange=()=>password.autocomplete=mode.value==='signup'?'new-password':'current-password';
       const submit=node('button','Continue',{type:'submit',class:'button btn primary'});form.append(userLabel,passLabel,mode,submit,node('p','This is an account on this server. No external identity verification or email recovery is configured.'));
       form.addEventListener('submit',async event=>{event.preventDefault();if(await authenticate(mode.value,user.value,password.value))password.value='';});this.append(this.auth);
       this.snapshots=node('div',null,{class:'server-snapshots'});this.append(node('h3','Snapshots'),this.snapshots);
