@@ -809,12 +809,15 @@ try {
     assert.equal(await rail.locator('.nav-more').evaluate((d) => d.open), true, 'Flight-log tools stays open on one of its pages');
     assert.equal(await rail.getByRole('link', { name: 'Flight-log samples', exact: true }).getAttribute('aria-current'), 'page');
     await page.getByRole('navigation', { name: 'Primary navigation' }).getByRole('link', { name: 'Verify' }).click();
-    await page.locator('#trusted-key').fill('editing');
     // Records is a tab of the Verify result: it keeps the sample and record, and the sidebar still marks Verify.
     await page.getByRole('navigation', { name: 'Result views' }).getByRole('link', { name: 'Records', exact: true }).click();
     assert.match(await page.evaluate(() => location.hash), /^#\/app\/verify\?sample=intact&record=\d+&tab=records$/, 'the Records tab keeps the sample and record in its link');
     assert.equal(await rail.getByRole('link', { name: 'Verify', exact: true }).getAttribute('aria-current'), 'page');
     await page.getByRole('navigation', { name: 'Result views' }).getByRole('link', { name: 'Result', exact: true }).click();
+    // A typed key survives leaving Verify and coming back (editing the key clears the old result, as before).
+    await page.locator('#trusted-key').fill('editing');
+    await rail.getByRole('link', { name: 'Trust', exact: true }).click(); await page.waitForSelector('#page-trust');
+    await rail.getByRole('link', { name: 'Verify', exact: true }).click(); await page.waitForSelector('#page-verify');
     assert.equal(await page.locator('#trusted-key').inputValue(), 'editing');
     await page.goto(`${url}#/protect`); await page.waitForSelector('#page-protect');
     await page.waitForFunction(() => document.querySelector('.nav-more')?.open === false, null, { timeout: 3000 }).catch(() => assert.fail('Flight-log tools starts closed on a primary page'));

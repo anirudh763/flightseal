@@ -54,7 +54,7 @@ try {
       await page.goto(`${rootUrl}console/#/sandbox`);
       await page.waitForFunction(() => document.querySelector('#result-heading')?.textContent.includes('Intact'), null, { timeout: 30000 });
       assert.equal((await page.locator('.brand span:not(.brand-mark)').textContent()).trim(), 'HashWing');
-      assert.equal(await page.title(), 'Samples · HashWing');
+      assert.equal(await page.title(), 'Flight-log samples · HashWing');
       const state = await page.evaluate(() => {
         const color = getComputedStyle(document.body).backgroundColor.match(/[\d.]+/g)?.map(Number) || [];
         const brightness = color.length >= 3 ? (Math.max(...color.slice(0, 3)) + Math.min(...color.slice(0, 3))) / 510 : 0;
@@ -159,24 +159,26 @@ try {
       await page.waitForFunction(() => document.querySelector('#result-heading')?.textContent.includes('Tampered'), null, { timeout: 30000 });
       assertRoute('sandbox', { sample: 'rewritten', record: '0' });
 
+      // Records and Receipts are tabs of the Verify result: old links land on Verify with the tab open.
       await page.goto(`${rootUrl}?sample=intact&record=742`);
-      await waitHeading(page, 'records', 'Records');
+      await waitHeading(page, 'verify', 'Verify');
       await page.waitForFunction(() => document.querySelector('#record-detail-title')?.textContent === 'Record 742', null, { timeout: 30000 });
-      assertRoute('records', { sample: 'intact', record: '742' });
+      assertRoute('verify', { sample: 'intact', record: '742', tab: 'records' });
 
       await page.goto(`${rootUrl}?sample=not-allowlisted&record=742`);
-      await waitHeading(page, 'records', 'Records');
+      await waitHeading(page, 'verify', 'Verify');
       await page.waitForFunction(() => document.querySelector('#record-detail-title')?.textContent === 'Record 742', null, { timeout: 30000 });
-      assertRoute('records', { sample: 'intact', record: '742' });
+      assertRoute('verify', { sample: 'intact', record: '742', tab: 'records' });
       assert.doesNotMatch(page.url(), /not-allowlisted/);
 
       await page.goto(`${rootUrl}#/receipts/2?sample=rewritten`);
-      await waitHeading(page, 'receipts', 'Receipts');
-      assertRoute('receipts', { sample: 'rewritten', record: '0', receipt: '2' });
+      await waitHeading(page, 'verify', 'Verify');
+      await page.waitForFunction(() => /tab=receipts/.test(location.hash) && document.querySelector('#receipt-heading'), null, { timeout: 30000 });
+      assertRoute('verify', { sample: 'rewritten', record: '0', receipt: '2', tab: 'receipts' });
       await page.goto(`${rootUrl}#/records/742?sample=intact`);
-      await waitHeading(page, 'records', 'Records');
+      await waitHeading(page, 'verify', 'Verify');
       await page.waitForFunction(() => document.querySelector('#record-detail-title')?.textContent === 'Record 742', null, { timeout: 30000 });
-      assertRoute('records', { sample: 'intact', record: '742' });
+      assertRoute('verify', { sample: 'intact', record: '742', tab: 'records' });
     } finally { await context.close(); }
   });
 
@@ -186,14 +188,15 @@ try {
       const page = await context.newPage();
       await page.goto(`${rootUrl}console/#/records?sample=intact&record=742`);
       await page.waitForFunction(() => document.querySelector('#record-detail-title')?.textContent === 'Record 742', null, { timeout: 30000 });
-      await page.getByRole('navigation', { name: 'Primary navigation' }).getByRole('link', { name: 'Receipts' }).click();
-      await waitHeading(page, 'receipts', 'Receipts');
+      // Records and Receipts are tabs of the Verify result; Back and Forward move between them.
+      await page.getByRole('navigation', { name: 'Result views' }).getByRole('link', { name: 'Receipts', exact: true }).click();
+      await page.waitForFunction(() => /tab=receipts/.test(location.hash) && document.querySelector('#receipt-heading'), null, { timeout: 15000 });
       await page.goBack();
-      await waitHeading(page, 'records', 'Records');
+      await page.waitForFunction(() => /tab=records/.test(location.hash) && document.querySelector('#record-detail-title'), null, { timeout: 15000 });
       assert.equal(await page.locator('#record-detail-title').textContent(), 'Record 742');
       assert.match(await page.locator('.record-list').textContent(), /742/);
       await page.goForward();
-      await waitHeading(page, 'receipts', 'Receipts');
+      await page.waitForFunction(() => /tab=receipts/.test(location.hash) && document.querySelector('#receipt-heading'), null, { timeout: 15000 });
       assert.equal(await page.locator('tbody tr').count(), 8);
     } finally { await context.close(); }
   });

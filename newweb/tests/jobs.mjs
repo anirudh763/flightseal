@@ -279,6 +279,8 @@ try {
       await page.locator('#manifest-seal-progress').waitFor();
       await go(page, 'jobs');
       const resume = page.getByRole('button', { name: /^Resume / }).first();
+      // The list now shares Seal's page, so wait out the one render between the progress bar and the running flag.
+      await page.waitForFunction(() => document.querySelector('[id^="job-resume-"]')?.disabled === true, null, { timeout: 3000 }).catch(() => {});
       assert.equal(await resume.isDisabled(), true);
       assert.equal(await page.locator('#jobs-resume-blocked').innerText(), 'Finish or cancel the seal in progress first.');
       await go(page, 'protect');
@@ -286,6 +288,7 @@ try {
       await page.locator('.seal-progress').getByRole('button', { name: 'Cancel' }).click();
       await page.getByText('Sealing cancelled. Your files are still chosen.').first().waitFor();
       await go(page, 'jobs');
+      await page.waitForFunction(() => document.querySelector('[id^="job-resume-"]')?.disabled === false, null, { timeout: 3000 }).catch(() => {});
       assert.equal(await page.getByRole('button', { name: /^Resume / }).first().isDisabled(), false);
       assert.equal(await page.locator('#jobs-resume-blocked').count(), 0);
     } finally { rmSync(dir, { recursive: true, force: true }); }
@@ -299,7 +302,7 @@ try {
     await page.getByRole('button', { name: 'Create profile' }).click();
     await page.waitForFunction(() => document.querySelector('.profile-menu > summary')?.textContent.includes('jobs-'));
     await go(page, 'jobs');
-    await page.getByText('Nothing sealed in this browser yet.').waitFor();
+    await page.waitForSelector('#seal-what-title'); assert.equal(await page.locator('.jobs-screen').count(), 0, 'the new profile has no Sealed on this device list');
     await sealSmall(page, 'P-1');
     await page.getByRole('button', { name: 'Copy message' }).click();
     await page.getByRole('button', { name: 'Download sealed file' }).click();

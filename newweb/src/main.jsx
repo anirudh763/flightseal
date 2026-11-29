@@ -822,7 +822,7 @@ function App() {
       loadDemo(route.sample);
       return;
     }
-    if (route.legacy && route.screen === 'verify' && !route.sample) { // an old #/verify opens the empty check form, never a hidden sample
+    if (route.legacy && route.screen === 'verify' && !route.tab && !route.sample) { // an old #/verify opens the empty check form, never a hidden sample (old Records/Receipts links still load one)
       history.replaceState(null, '', route.direct ? productHref('verify') : routeHash('verify'));
       setRoute(parseLocation(location));
       return;
@@ -1794,7 +1794,7 @@ function App() {
   const rowStart = page * PAGE_SIZE;
   const activeReceiptChecks = result?.receiptChecks || [];
   // A Records or Receipts tab without a checked flight log is dropped from the address (a sample in the URL loads one first).
-  useEffect(() => { if (screen === 'verify' && route.tab && !result && !route.sample && !busy) { history.replaceState(null, '', workspaceHref('verify')); setRoute(parseLocation(location)); } }, [screen, route.tab, result, route.sample, busy]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { const live = parseLocation(location); /* a sample load in this same render may already have written its address */ if (screen === 'verify' && route.tab && !result && !route.sample && !live.sample && !busy) { history.replaceState(null, '', workspaceHref('verify')); setRoute(parseLocation(location)); } }, [screen, route.tab, result, route.sample, busy]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(()=>{if(screen==='verify'&&route.tab==='receipts'&&result&&/^[1-9][0-9]*$/.test(route.params.get('receipt')||''))document.getElementById('receipt-'+route.params.get('receipt'))?.focus();},[screen,result,route.params.get('receipt')]);
   const selectedFileName = workbenchFileRef.current?.files?.[0]?.name || '';
   useEffect(()=>{
