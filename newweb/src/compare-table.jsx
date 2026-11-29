@@ -32,7 +32,7 @@ export function VerdictBlock({ result, focusKey, lines, trustHref, onTrust, down
     <div className="actions-row">{downloads.map(([label, run]) => <button key={label} className="button secondary" type="button" onClick={run}><Download aria-hidden="true" size={16} />{label}</button>)}</div>
   </details>;
   const next = action === 'trust' ? <a className="button secondary" href={trustHref} onClick={onTrust}>{text}</a>
-    : action === 'originals' ? <button className="button secondary" type="button" onClick={() => document.getElementById('check-originals')?.focus()}>{text}</button>
+    : action === 'originals' ? <button className="button secondary" type="button" onClick={() => { const input = document.getElementById('check-originals'); const box = input?.closest('details'); if (box) box.open = true; input?.focus(); }}>{text}</button>
     : action === 'report' && menu ? menu
     : <p><strong>Next step:</strong> {text}</p>;
   return <div className={`verdict ${result.kind}`} data-verdict={result.key}>

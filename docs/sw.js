@@ -1,7 +1,7 @@
 // One FlightSeal worker serves the namespaced site or the standalone HashWing host.
 // Bump VERSION whenever this policy changes. A waiting revision is activated only after every
 // open console tab confirms that it has no active task or unacknowledged output.
-const VERSION = '0.4.0-flightseal-console-16';
+const VERSION = '0.4.0-flightseal-console-17';
 const ROOT_HOSTING = new URL(self.registration.scope).pathname === '/';
 const ASSET_SCOPE = ROOT_HOSTING ? new URL('flightseal/', self.registration.scope).href : self.registration.scope;
 const PRODUCT_ROUTES = ['/', '/overview', '/workbench', '/reports', '/settings', '/verify', '/benchmarks', '/system'];
@@ -26,6 +26,8 @@ const OPTIONAL_FILES = [
   'samples/telemetry-demo.ulg', 'samples/telemetry-demo.md', 'samples/px4-intact.fseal',
   'samples/px4-tampered.fseal', 'samples/px4-flight.receipts', 'samples/px4-pubkey.txt',
   'samples/LICENSE-pyulog.txt',
+  // Try a sample: the synthetic HW-TRIAL-001 support case and the two originals it is checked with (a few KiB).
+  'trial/hw-trial-001/HW-TRIAL-001.hashwing.zip', 'trial/hw-trial-001/operator/flight.tlog', 'trial/hw-trial-001/reviewer/inspection-note.txt',
 ];
 
 function expectedContentType(path) {

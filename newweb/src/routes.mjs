@@ -39,6 +39,7 @@ export function routeHash(target, params = {}) {
   else path = `/app/${target}`;
   const query = new URLSearchParams();
   if (params.sample && samples.has(params.sample)) query.set('sample', params.sample);
+  else if (target === 'verify' && params.sample === 'support-case') query.set('sample', 'support-case'); // the support-case sample, loaded by Verify
   if (Number.isSafeInteger(Number(params.record)) && Number(params.record) >= 0 && params.record !== '') query.set('record', String(Number(params.record)));
   if (Number.isSafeInteger(Number(params.receipt)) && Number(params.receipt)>0) query.set('receipt',String(Number(params.receipt)));
   if (target === 'jobs' && params.q) query.set('q', String(params.q).slice(0, 200)); // Jobs: the search and the page are in the URL

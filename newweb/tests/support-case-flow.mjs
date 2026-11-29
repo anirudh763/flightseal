@@ -111,6 +111,9 @@ async function verify(page, zip, delivered) {
   await page.locator('#check-originals').setInputFiles(delivered);
   await page.getByRole('button', { name: 'Check files' }).click();
   await page.waitForSelector('.manifest-outcome');
+  // A support case keeps Signature, receipt coverage, case fields, times and the file table under a closed Details; open it as a reader would.
+  const details = page.locator('.manifest-outcome .case-details > summary');
+  if (await details.count()) await details.click();
   return {
     text: await page.locator('.manifest-outcome').innerText(),
     statuses: await page.locator('.manifest-table .status-label').allTextContents(),

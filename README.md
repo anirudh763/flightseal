@@ -20,9 +20,11 @@ With Node.js 24:
 node tests/web/serve.mjs 4173 /flightseal
 ```
 
-Open `http://127.0.0.1:4173/flightseal/console/` and press **Try a sample**: a synthetic 800-record flight reads
-Intact. Press **Simulate Tampering** and it reads Tampered, naming the first changed record. CLI steps:
-[operator guide](handbook/operator-guide.md#quick-start).
+Open `http://127.0.0.1:4173/flightseal/console/` and press **Try a sample**: a synthetic support case
+([HW-TRIAL-001](docs/trial/hw-trial-001/README.md)) is checked against the files a reviewer received. It reads Files
+differ: one of three expected files delivered and matching, one copy changed, and the signer not yet trusted. The
+synthetic 800-record flight log is under **More tools → Samples**, where **Simulate Tampering** makes it read
+Tampered and names the first changed record. CLI steps: [operator guide](handbook/operator-guide.md#quick-start).
 
 ## What it does
 

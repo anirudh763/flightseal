@@ -158,3 +158,16 @@ vectors and the generator that derives them from the curve are in `tests/fixture
 **Rejected:** relying on the platform verifier (OpenSSL and BoringSSL both accept); reporting a weak key as UNVERIFIED
 (it is a mistake in the input, and saying so is clearer); also rejecting small-order `R` (the key check together with
 OpenSSL's `S < L` check already closes the forgery).
+
+### 24. Try a sample opens the support case; Local profile lives under More tools
+The front door's Try a sample opened the flight-log Samples screen, which shows a dozen controls at once, and the
+command bar offered Log in and Create account for a profile that never leaves the browser. Try a sample now opens
+`#/app/verify?sample=support-case`. It loads the synthetic HW-TRIAL-001 proof bundle (sealed through the console by
+`newweb/scripts/make-support-sample.mjs` with a discarded one-time key) and two originals into the ordinary Verify
+check. A support-case result leads with Case completeness, File integrity and Signer trust plus one next request per
+artifact; Signature, receipt coverage, case fields, times and the file table sit under a closed Details. The local
+profile is called Local profile and is the last item under More tools while none is open; an open profile keeps its
+menu in the command bar (close, back up, saved view). This revises AC-61's "one menu, Profile on this device". The
+`#/login` and `#/signup` routes stay for old links.
+**Rejected:** pre-trusting the sample's key so the demo reads Verified (it would teach trusting a key that arrived with
+the files); running the sample from bundled code instead of the real check; removing local profiles outright.

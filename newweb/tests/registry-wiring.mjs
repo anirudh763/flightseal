@@ -951,13 +951,13 @@ try {
     await page.getByLabel('Email').fill(email);
     await page.getByLabel('Password', { exact: true }).fill('lost work password 42');
     if (mode === 'signup') await page.getByLabel('Confirm password').fill('lost work password 42');
-    await page.locator('#auth-main').getByRole('button', { name: mode === 'signup' ? 'Create account' : 'Log in', exact: true }).click();
+    await page.locator('#auth-main').getByRole('button', { name: mode === 'signup' ? 'Create profile' : 'Open profile', exact: true }).click();
     await page.waitForFunction(() => location.hash.startsWith('#/app/'));
   };
   const appLogout = async (page) => {
     const menu = page.locator('.profile-menu');
     if (!(await menu.evaluate((d) => d.open))) await menu.locator('summary').click();
-    await menu.getByRole('button', { name: 'Log out', exact: true }).click();
+    await menu.getByRole('button', { name: 'Close profile', exact: true }).click();
     await page.waitForFunction(() => location.hash === '#/');
   };
   const reloadWarns = (page) => page.evaluate(() => { const event = new Event('beforeunload', { cancelable: true }); window.dispatchEvent(event); return event.defaultPrevented; });
@@ -997,7 +997,7 @@ try {
       await appLogout(b);
       await a.waitForFunction(() => location.hash === '#/');
       const notice = a.locator('.rescue-notice');
-      await notice.getByText('You were logged out in another tab. This tab kept work that was not saved yet.').waitFor();
+      await notice.getByText('Your local profile was closed in another tab. This tab kept work that was not saved yet.').waitFor();
       for (const width of [320, 1440]) {
         await a.setViewportSize({ width, height: 900 });
         await axe(a, `rescue notice ${width}`);
@@ -1037,8 +1037,8 @@ try {
       await signIn(d, 'keep-pilot', 'pilot');
       await profileIn(b, 'keep-b@example.test'); // app sign-in
       await appLogout(b); // logout of another profile
-      await b.locator('#main').getByRole('link', { name: 'Try a sample' }).click(); // demo entry from the front door
-      await b.locator('#page-sandbox').waitFor();
+      await b.locator('#main').getByRole('link', { name: 'Try a sample' }).click(); // demo entry from the front door (now the support-case sample on Verify)
+      await b.locator('#page-verify').waitFor();
       await profileIn(b, 'keep-b@example.test', 'login'); // account switch from the demo
       await sleep(500);
       assert.ok((await a.evaluate(() => location.hash)).startsWith('#/app/protect'), 'tab A is still in its workspace');
@@ -1078,13 +1078,13 @@ try {
       await sealSmall(a, 'held-flight.ulg');
       const menu = a.locator('.profile-menu');
       await menu.locator('summary').click();
-      assert.equal(await menu.getByRole('button', { name: 'Log out', exact: true }).isDisabled(), true);
+      assert.equal(await menu.getByRole('button', { name: 'Close profile', exact: true }).isDisabled(), true);
       const [started] = await Promise.all([a.waitForEvent('download'), menu.getByRole('button', { name: 'Download unsaved work' }).click()]);
       await started.cancel();
-      assert.equal(await menu.getByRole('button', { name: 'Log out', exact: true }).isDisabled(), true, 'a started download alone does not unlock Log out');
+      assert.equal(await menu.getByRole('button', { name: 'Close profile', exact: true }).isDisabled(), true, 'a started download alone does not unlock Log out');
       await menu.getByRole('button', { name: 'I saved it' }).click();
       await a.waitForFunction(() => document.activeElement?.classList.contains('profile-logout')); // focus moves on to Log out
-      await menu.getByRole('button', { name: 'Log out', exact: true }).click();
+      await menu.getByRole('button', { name: 'Close profile', exact: true }).click();
       await a.waitForFunction(() => location.hash === '#/');
       await a.goto(`${flagOn.url}#/app/protect`);
       assert.equal(await a.locator('#handover-text').count(), 0, 'the next session does not see the last one\'s result');
@@ -1118,7 +1118,7 @@ try {
       await Promise.all([a.waitForEvent('download'), menu.getByRole('button', { name: 'part-a.ulg.receipt.txt', exact: true }).click()]);
       await menu.getByText('Download started for 2 of 5 files. Download the rest.').waitFor();
       await menu.getByRole('button', { name: 'I saved these' }).click();
-      assert.equal(await menu.getByRole('button', { name: 'Log out', exact: true }).isDisabled(), true, 'the Samples result was never downloaded');
+      assert.equal(await menu.getByRole('button', { name: 'Close profile', exact: true }).isDisabled(), true, 'the Samples result was never downloaded');
       assert.equal(await reloadWarns(a), true);
       await menu.getByRole('button', { name: 'Download unsaved work' }).click();
       await menu.getByRole('button', { name: 'sealed.fseal', exact: true }).waitFor();
@@ -1140,7 +1140,7 @@ try {
       assert.equal(await reloadWarns(a), true, 'an unsaved sealed list warns before reload');
       await a.evaluate(() => { location.hash = '/login'; }); // the panel unmounts; the result must not be dropped with it
       await a.locator('#auth-main').waitFor();
-      assert.equal(await a.locator('#auth-main').getByRole('button', { name: 'Log in', exact: true }).isDisabled(), true, 'sign-in waits');
+      assert.equal(await a.locator('#auth-main').getByRole('button', { name: 'Open profile', exact: true }).isDisabled(), true, 'sign-in waits');
       const [download] = await Promise.all([a.waitForEvent('download'), a.locator('#auth-main').getByRole('button', { name: 'Download unsaved work' }).click()]);
       const zip = readFileSync(await download.path()).toString('latin1');
       assert.match(zip, /hashwing-\d{8}-\d{6}\.manifest\.fseal/, 'the zip holds the sealed list');
@@ -1168,7 +1168,7 @@ try {
       await a.evaluate(() => { location.hash = '/login'; });
       const auth = a.locator('#auth-main');
       await auth.waitFor();
-      assert.equal(await auth.getByRole('button', { name: 'Log in', exact: true }).isDisabled(), true, 'sign-in waits');
+      assert.equal(await auth.getByRole('button', { name: 'Open profile', exact: true }).isDisabled(), true, 'sign-in waits');
       await auth.getByRole('button', { name: 'Download unsaved work' }).click();
       await auth.getByText(/Couldn't make one download \(blocked in this test\)\. Your work is still here, so download each file on its own\./).waitFor();
       const names = await auth.locator('.unsaved-download .actions-row button').allTextContents();
@@ -1178,10 +1178,10 @@ try {
         if (i < names.length - 1) await auth.getByText(`Download started for ${i + 1} of ${names.length} files. Download the rest.`).waitFor();
       }
       await auth.getByText(`Download started for ${names.length} of ${names.length} files. Did they save?`).waitFor();
-      assert.equal(await auth.getByRole('button', { name: 'Log in', exact: true }).isDisabled(), true, 'a started download alone does not unlock Log in');
+      assert.equal(await auth.getByRole('button', { name: 'Open profile', exact: true }).isDisabled(), true, 'a started download alone does not unlock Log in');
       await auth.getByRole('button', { name: names.length > 2 ? 'I saved them' : 'I saved both' }).click();
       await a.waitForFunction(() => !document.querySelector('.auth-output-warning'));
-      assert.equal(await auth.getByRole('button', { name: 'Log in', exact: true }).isDisabled(), false, 'Log in is unlocked');
+      assert.equal(await auth.getByRole('button', { name: 'Open profile', exact: true }).isDisabled(), false, 'Log in is unlocked');
       assert.equal(await reloadWarns(a), false);
     } finally { await c.close(); }
   });

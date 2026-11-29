@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### Console front path: one-click support-case sample
+
+- Home keeps Seal files, Verify files and Try a sample, each of the first two with who it is for, and "Files stay on
+  this device. No account needed." Try a sample opens the synthetic HW-TRIAL-001 support case on Verify; the
+  800-record flight-log sample is under More tools → Samples.
+- "Log in" and "Create account" are gone: the browser-only profile is Local profile, under More tools. Canonical and
+  share-card URLs point to https://flightseal.vercel.app. Verification logic and every verdict are unchanged.
+
 ### Security: weak Ed25519 public keys are refused
 
 - `fseal verify`, the WebAssembly verifier, `docs/verifier.js` and named key pins refuse small-order and
