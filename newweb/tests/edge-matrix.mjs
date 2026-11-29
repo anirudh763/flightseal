@@ -49,10 +49,12 @@ function acquireBrowserLock() {
   });
 }
 
-async function route(page, screen) {
-  await page.evaluate(value => { location.hash = `/app/${value}`; }, screen);
-  await page.waitForFunction(value => location.hash === `#/app/${value}`, screen);
-  const heading = ({ sandbox: 'Samples', verify: 'Verify', records: 'Records', receipts: 'Receipts', video: 'Video', help: 'Trust' })[screen];
+// Records and Receipts are tabs of a Verify result (`#/app/verify?tab=…`); Trust is `#/app/trust`.
+async function route(page, name) {
+  const [screen, heading, tab] = ({ sandbox: ['sandbox', 'Flight-log samples'], verify: ['verify', 'Verify'], records: ['verify', 'Verify', 'records'], receipts: ['verify', 'Verify', 'receipts'], video: ['video', 'Video'], help: ['trust', 'Trust'] })[name];
+  const value = `${screen}${tab ? `?tab=${tab}` : ''}`;
+  await page.evaluate(v => { location.hash = `/app/${v}`; }, value);
+  await page.waitForFunction(v => location.hash === `#/app/${v}`, value);
   await page.waitForFunction(value => document.querySelector('.commandbar h1')?.textContent === value, heading);
 }
 

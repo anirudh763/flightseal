@@ -150,12 +150,12 @@ try {
         assert.deepEqual([...route.searchParams].sort(), Object.entries(params).sort());
       };
       await page.goto(`${rootUrl}?sample=rewritten`);
-      await waitHeading(page, 'sandbox', 'Samples');
+      await waitHeading(page, 'sandbox', 'Flight-log samples');
       await page.waitForFunction(() => document.querySelector('#result-heading')?.textContent.includes('Tampered'), null, { timeout: 30000 });
       assertRoute('sandbox', { sample: 'rewritten', record: '0' });
 
       await page.goto(`${rootUrl}#/findings?sample=rewritten`);
-      await waitHeading(page, 'sandbox', 'Samples');
+      await waitHeading(page, 'sandbox', 'Flight-log samples');
       await page.waitForFunction(() => document.querySelector('#result-heading')?.textContent.includes('Tampered'), null, { timeout: 30000 });
       assertRoute('sandbox', { sample: 'rewritten', record: '0' });
 
@@ -211,11 +211,11 @@ try {
       await page.keyboard.press('Enter');
       assert.equal(await page.evaluate(() => document.activeElement.id), 'main');
       await page.locator('.skip-link').focus();
-      await page.getByRole('navigation', { name: 'Primary navigation' }).getByRole('link', { name: 'Records' }).focus();
+      await page.getByRole('navigation', { name: 'Primary navigation' }).getByRole('link', { name: 'Trust' }).focus(); // Records is a Verify tab now
       await page.keyboard.press('Enter');
-      await waitHeading(page, 'records', 'Records');
-      await page.waitForFunction(() => document.activeElement.id === 'page-records', null, { timeout: 3000 });
-      assert.equal(await page.evaluate(() => document.activeElement.id), 'page-records');
+      await waitHeading(page, 'trust', 'Trust');
+      await page.waitForFunction(() => document.activeElement.id === 'page-trust', null, { timeout: 3000 });
+      assert.equal(await page.evaluate(() => document.activeElement.id), 'page-trust');
     } finally { await context.close(); }
   });
 

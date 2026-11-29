@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### Console navigation: three sidebar items
+
+- The sidebar is Seal, Verify and Trust, plus a collapsed Flight-log tools group (Flight-log samples, Inspect
+  MAVLink, Benchmarks). Records and Receipts are tabs of a checked flight-log result on Verify; the job list is at the
+  bottom of Seal once something is sealed; System is on the local server's `/settings` only.
+- Offline, install, "Trust and limits" and Limits are on one Help page, linked once from the footer. Seal opens on
+  files, case details and the proof ZIP. Old addresses redirect. Verification logic and every verdict are unchanged.
+
 ### Console front path: one-click support-case sample
 
 - Home keeps Seal files, Verify files and Try a sample, each of the first two with who it is for, and "Files stay on

@@ -1,5 +1,8 @@
-const screens = new Set(['protect', 'sandbox', 'verify', 'jobs', 'records', 'receipts', 'video', 'help', 'benchmarks', 'system', 'overview', 'workbench', 'reports', 'settings']);
+const screens = new Set(['protect', 'sandbox', 'verify', 'trust', 'guide', 'mavlink', 'video', 'benchmarks', 'system', 'overview', 'workbench', 'reports', 'settings']);
 const aliases = new Map([['findings', 'sandbox'], ['examples', 'sandbox'], ['telemetry', 'sandbox']]);
+// Old pages that moved: Trust has its own path, Jobs lives at the bottom of Seal, and Records and Receipts are tabs of a Verify result.
+const moved = new Map([['help', ['trust']], ['jobs', ['protect']], ['records', ['verify', 'records']], ['receipts', ['verify', 'receipts']]]);
+const tabs = new Set(['records', 'receipts']);
 const samples = new Set(['intact', 'byte-flip', 'tampered', 'rewritten', 'truncated', 'px4', 'px4-tampered', 'px4-full']);
 
 export function parseRouteHash(hash) {
@@ -14,16 +17,16 @@ export function parseRouteHash(hash) {
   if (parts.length === 0) return { ...base, kind: 'landing', route: '/', screen: 'landing' };
   if (['privacy', 'terms', 'security'].includes(parts[0]) && parts.length === 1) return { ...base, kind: 'legal', route: `/${parts[0]}`, screen: parts[0], page: parts[0] };
   if (parts[0] === 'signup' || parts[0] === 'login') return { ...base, kind: parts[0], route: `/${parts[0]}`, screen: parts[0] };
-  if (parts[0] === 'app') {
-    const requested = parts[1] || 'sandbox';
-    const screen = aliases.get(requested) || requested;
-    if (!screens.has(screen)) return { ...base, kind: 'not-found', route: '/not-found', screen: 'not-found' };
-    return { ...base, kind: 'workspace', route: `/app/${screen}`, screen, detail: parts[2] || null };
-  }
-
-  const legacyScreen = aliases.get(parts[0]) || parts[0];
-  if (screens.has(legacyScreen)) return { ...base, kind: 'workspace', route: `/app/${legacyScreen}`, screen: legacyScreen, detail: parts[1] || null, legacy: true };
-  return { ...base, kind: 'not-found', route: '/not-found', screen: 'not-found' };
+  const workspace = (requested, detail, legacy) => {
+    const [target, tab] = moved.get(requested) || [aliases.get(requested) || requested];
+    if (!screens.has(target)) return null;
+    const shown = tab || (target === 'verify' && tabs.has(params.get('tab')) ? params.get('tab') : null);
+    // `redirect` is the canonical hash for a moved page; the app replaces the address with it.
+    const redirect = moved.has(requested) ? routeHash(requested, { sample: base.sample, record: params.get('record') ?? undefined, receipt: params.get('receipt') || (requested === 'receipts' ? detail : undefined), q: params.get('q'), page: params.get('page'), status: params.get('status') }) : null;
+    return { ...base, kind: 'workspace', route: `/app/${target}`, screen: target, tab: shown, detail: detail || null, ...(legacy && { legacy: true }), ...(redirect && { redirect }) };
+  };
+  if (parts[0] === 'app') return workspace(parts[1] || 'sandbox', parts[2]) || { ...base, kind: 'not-found', route: '/not-found', screen: 'not-found' };
+  return workspace(parts[0], parts[1], true) || { ...base, kind: 'not-found', route: '/not-found', screen: 'not-found' };
 }
 
 export function screenFromHash(hash) {
@@ -32,6 +35,8 @@ export function screenFromHash(hash) {
 }
 
 export function routeHash(target, params = {}) {
+  const [movedTo, movedTab] = moved.get(target) || [];
+  if (movedTo) return routeHash(movedTo, { ...params, tab: movedTab || params.tab });
   let path;
   if (target === '/' || target === 'landing') path = '/';
   else if (target === 'signup' || target === 'login') path = `/${target}`;
@@ -42,9 +47,10 @@ export function routeHash(target, params = {}) {
   else if (target === 'verify' && params.sample === 'support-case') query.set('sample', 'support-case'); // the support-case sample, loaded by Verify
   if (Number.isSafeInteger(Number(params.record)) && Number(params.record) >= 0 && params.record !== '') query.set('record', String(Number(params.record)));
   if (Number.isSafeInteger(Number(params.receipt)) && Number(params.receipt)>0) query.set('receipt',String(Number(params.receipt)));
-  if (target === 'jobs' && params.q) query.set('q', String(params.q).slice(0, 200)); // Jobs: the search and the page are in the URL
-  if (target === 'jobs' && Number.isSafeInteger(Number(params.page)) && Number(params.page) > 1) query.set('page', String(Number(params.page)));
-  if (target === 'jobs' && ['waiting', 'registered', 'problems'].includes(params.status)) query.set('status', params.status); // the flag-on status filter
+  if (target === 'verify' && tabs.has(params.tab)) query.set('tab', params.tab); // a Verify result's Records or Receipts tab
+  if (target === 'protect' && params.q) query.set('q', String(params.q).slice(0, 200)); // Seal's job list: the search and the page are in the URL
+  if (target === 'protect' && Number.isSafeInteger(Number(params.page)) && Number(params.page) > 1) query.set('page', String(Number(params.page)));
+  if (target === 'protect' && ['waiting', 'registered', 'problems'].includes(params.status)) query.set('status', params.status); // the flag-on status filter
   return `#${path}${query.size ? `?${query.toString()}` : ''}`;
 }
 
@@ -56,7 +62,7 @@ export function safeReturnRoute(value) {
   const sample = samples.has(parsed.params.get('sample')) ? parsed.params.get('sample') : undefined;
   const rawRecord = parsed.params.get('record');
   const record = rawRecord && /^\d+$/.test(rawRecord) && Number.isSafeInteger(Number(rawRecord)) ? Number(rawRecord) : undefined;
-  return routeHash(parsed.screen, { sample, record, receipt:parsed.params.get('receipt') });
+  return routeHash(parsed.screen, { sample, record, receipt:parsed.params.get('receipt'), tab: parsed.tab });
 }
 
 export const workspaceScreens = Object.freeze([...screens]);

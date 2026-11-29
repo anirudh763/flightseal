@@ -1,4 +1,4 @@
-// Jobs (`#/app/jobs`) and the compact "Sealed on this device" list under the sealing result (EXPERIENCE.md, "Jobs").
+// The "Sealed on this device" list at the bottom of Seal (`#/app/protect`; the old `#/app/jobs` redirects there).
 // Rows come from jobs-store.mjs through App. Without `statusOf` (the registry-off build) every row reads "Sealed locally"
 // and there is no filter or row detail. With the flag on, main.jsx passes `statusOf`, `filters`, `status` and
 // `detailLabel` from registry-ui.jsx (useJobsRegistry), so no registry code or wording ships in this file.
@@ -26,7 +26,7 @@ const COPY_FAILED = "Couldn't copy. Use Export to save the receipt message.";
 export const SEAL_RUNNING = 'Finish or cancel the seal in progress first.';
 const REMOVE_FAILED = "Couldn't remove this job. Try again, or reload the page.";
 
-export function JobsPage({ rows, loaded, storage, error, q, page, onUrl, onResume, resumeBlocked, onRemove, onDownload, sealHref, onSeal, statusOf, filters = [], status: rawStatus, detailLabel = 'Status', detailActions }) {
+export function JobsPage({ rows, loaded, storage, error, q, page, onUrl, onResume, resumeBlocked, onRemove, onDownload, statusOf, filters = [], status: rawStatus, detailLabel = 'Status', detailActions, title = 'Sealed on this device' }) {
   const [exportError, setExportError] = useState('');
   const [removeError, setRemoveError] = useState('');
   const [copyError, setCopyError] = useState('');
@@ -65,7 +65,7 @@ export function JobsPage({ rows, loaded, storage, error, q, page, onUrl, onResum
     const next = afterRemoveRef.current;
     if (!next) return;
     afterRemoveRef.current = null;
-    (next.id && document.getElementById(`job-resume-${next.id}`) || document.getElementById('page-jobs'))?.focus();
+    (next.id && document.getElementById(`job-resume-${next.id}`) || (document.getElementById('sealed-title') || document.getElementById('seal-what-title')))?.focus();
   }, [rows]);
   // Starting a search adds a history entry; editing one replaces it, so Back leaves the search in one step. Previous and Next push.
   const search = (value) => onUrl({ q: value, status, page: 1 }, q ? 'replace' : 'push');
@@ -89,7 +89,7 @@ export function JobsPage({ rows, loaded, storage, error, q, page, onUrl, onResum
     try { await onRemove(job.id); setRemoveError(''); setAnnounce('Job removed'); }
     catch { afterRemoveRef.current = null; setRemoveError(REMOVE_FAILED); }
   };
-  return <section className="screen jobs-screen" aria-label="Jobs">
+  return <section className="panel jobs-screen" aria-labelledby="sealed-title"><div className="panel-head"><HardDrive aria-hidden="true" size={18} /><h2 id="sealed-title" tabIndex="-1">{title}</h2></div><div className="panel-body">
     <div className="jobs-intro"><p>Saved in this browser only. Not a cloud copy.</p><p className="field-hint">Kept until you remove it or clear this browser's data.</p></div>
     {storage === 'memory' && <p className="jobs-notice">{STORAGE_MEMORY}</p>}
     {error && <p className="jobs-notice" role="alert">{error}</p>}
@@ -97,7 +97,7 @@ export function JobsPage({ rows, loaded, storage, error, q, page, onUrl, onResum
     {removeError && <p className="jobs-notice receipt-error" role="alert">{removeError}</p>}
     {copyError && <p className="jobs-notice receipt-error" role="alert">{copyError}</p>}
     {resumeBlocked && rows.length > 0 && <p className="jobs-notice" id="jobs-resume-blocked">{SEAL_RUNNING}</p>}
-    {!rows.length ? <div className="jobs-empty"><p>Nothing sealed in this browser yet.</p><a href={sealHref} onClick={onSeal}>Seal files</a></div> : <>
+    {rows.length > 0 && <>
       <div className="jobs-search">
         <label className="field-label" htmlFor="jobs-search">Search job reference or file name</label>
         <input id="jobs-search" ref={searchRef} type="search" value={q} maxLength={200} autoComplete="off" onChange={(e) => search(e.target.value)} />
@@ -141,7 +141,7 @@ export function JobsPage({ rows, loaded, storage, error, q, page, onUrl, onResum
       <p id="remove-job-text">The sealed file and anything you sent are not affected.</p>
       <div className="actions-row"><button type="button" className="button secondary" onClick={confirmRemove}>Remove</button><button ref={keepRef} type="button" className="button secondary" onClick={() => dialogRef.current?.close()}>Keep it</button></div>
     </dialog>
-  </section>;
+  </div></section>;
 }
 
 function JobDetail({ job, s, label, actions, onCopy }) {
@@ -157,16 +157,4 @@ function JobDetail({ job, s, label, actions, onCopy }) {
     {actions}
     <div className="actions-row"><button type="button" className="button secondary" onClick={onCopy}>Copy receipt message</button></div>
   </td></tr>;
-}
-
-/** Seal & send: the last five jobs, under the sealing result, with "All jobs". */
-export function SealedRecent({ rows, storage, notice, allJobsHref, onAllJobs }) {
-  return <section className="panel jobs-recent" aria-labelledby="sealed-recent-title"><div className="panel-head"><HardDrive aria-hidden="true" size={18} /><h2 id="sealed-recent-title">Sealed on this device</h2></div><div className="panel-body">
-    {storage === 'memory' && <p className="jobs-notice">{STORAGE_MEMORY}</p>}
-    {notice && <p className="jobs-notice" role="status">{notice}</p>}
-    {rows.length ? <ul className="jobs-recent-rows">{rows.slice(0, 5).map((job) => <li key={job.id}>
-      <span className="jobs-name wrap">{job.name}</span><Status /><span className="jobs-when">{when(job.sealedAt)}</span>
-    </li>)}</ul> : <p className="field-hint">Nothing sealed on this device yet.</p>}
-    <p className="jobs-all"><a href={allJobsHref} onClick={onAllJobs}>All jobs</a></p>
-  </div></section>;
 }

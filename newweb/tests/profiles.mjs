@@ -43,19 +43,18 @@ async function signup(page, email, password = 'pilot password safe 42', importGu
   if (await importBox.count()) await importBox.setChecked(importGuest);
   await page.getByRole('button', { name: 'Create profile' }).last().click();
 }
-// Records and Samples sit behind the rail's "More tools" disclosure.
+// Flight-log samples sits behind the rail's "Flight-log tools" disclosure.
 async function clickNav(page, name) {
   const nav = page.getByRole('navigation', { name: 'Primary navigation' });
   const link = nav.getByRole('link', { name, exact: true });
   if (!(await link.isVisible())) await nav.locator('.nav-more summary').click();
   await link.click();
 }
-// "Local profile" sits under More tools while no profile is open (front-path change); its page links to a new profile.
+// "Local profile" is a link on Trust while no profile is open; its page links to a new profile.
 async function openLocalProfile(page, mode = 'login') {
   if (!(await page.locator('#primary-nav').isVisible())) await page.locator('.rail-menu').click();
-  const more = page.locator('#primary-nav .nav-more');
-  if (!(await more.evaluate((d) => d.open))) await more.locator('summary').click();
-  await more.getByRole('link', { name: 'Local profile', exact: true }).click();
+  await page.locator('#primary-nav').getByRole('link', { name: 'Trust', exact: true }).click();
+  await page.getByRole('link', { name: 'Open or create a local profile', exact: true }).click();
   await page.waitForSelector('#auth-email');
   if (mode === 'signup') { await page.locator('.auth-switch').getByRole('link', { name: 'Create a local profile' }).click(); await page.waitForSelector('#auth-confirm'); }
 }
@@ -97,7 +96,7 @@ try {
     assert.equal(await page.locator('#page-landing').innerText(), 'HashWing');
     assert.equal(await page.locator('.front-door-value').innerText(), 'Seal files on this device and let your client check them.');
     assert.deepEqual(await main.getByRole('link').evaluateAll((links) => links.map((a) => [a.textContent, a.getAttribute('href')])),
-      [['Seal files', '#/app/protect'], ['Verify files', '#/app/verify'], ['Try a sample', '#/app/verify?sample=support-case'], ['How checking works', '#/app/help']]);
+      [['Seal files', '#/app/protect'], ['Verify files', '#/app/verify'], ['Try a sample', '#/app/verify?sample=support-case'], ['How checking works', '#/app/guide']]);
     assert.equal(await main.locator('.button.primary').count(), 1, 'one primary action');
     assert.equal(await page.locator('ol, [aria-roledescription=carousel], .preview-stage').count(), 0, 'no numbered steps or preview carousel');
     assert.equal(await page.getByRole('link', { name: 'Pricing' }).count(), 0);
@@ -130,12 +129,13 @@ try {
 
   await check('guest import is explicit and profile A restores only its own saved view', async () => {
     await page.goto(url);
-    await page.goto(`${url}#/app/sandbox?sample=intact`); await waitResult(page); // the flight-log sample, now under More tools
+    await page.goto(`${url}#/app/sandbox?sample=intact`); await waitResult(page); // the flight-log sample, under Flight-log tools
     await openLocalProfile(page, 'signup');
     const importBox = page.getByLabel(/Import this guest session/);
     assert.equal(await importBox.isChecked(), false);
     await signup(page, 'pilot@example.test', 'pilot password safe 42', true); await waitResult(page);
-    await clickNav(page, 'Records');
+    await clickNav(page, 'Flight-log samples'); // Local profile is reached from Trust, so signup returns there
+    await page.getByRole('button', { name: 'Records', exact: true }).click(); // Records is a tab of the result
     const first = page.locator('.pagination').getByRole('button', { name: 'First' }); if (await first.isEnabled()) await first.click();
     await page.locator('.record-list li').nth(24).getByRole('button').click();
     await page.locator('.profile-menu summary').click();
@@ -151,7 +151,7 @@ try {
     assert.equal(JSON.stringify(storage).includes('pilot password safe 42'), false);
     await logout(page);
     await frontDoorAuth(page, 'login'); await login(page, 'pilot@example.test');
-    await page.waitForFunction(() => location.hash === '#/app/records?sample=intact&record=24', null, { timeout: 30000 });
+    await page.waitForFunction(() => location.hash === '#/app/verify?sample=intact&record=24&tab=records', null, { timeout: 30000 });
     await page.waitForFunction(() => document.querySelector('#record-detail-title')?.textContent === 'Record 24', null, { timeout: 30000 });
     await waitResult(page);
     await logout(page);
@@ -172,7 +172,7 @@ try {
     assert.equal(registry.includes('reviewer password safe 42'), false);
     await logout(page);
     await frontDoorAuth(page, 'login'); await login(page, 'pilot@example.test');
-    await page.waitForFunction(() => location.hash === '#/app/records?sample=intact&record=24');
+    await page.waitForFunction(() => location.hash === '#/app/verify?sample=intact&record=24&tab=records');
     await page.waitForFunction(() => document.querySelector('#record-detail-title')?.textContent === 'Record 24', null, { timeout: 30000 });
     await page.screenshot({ path: join(EVIDENCE, 'saved-view-restored-1440x900.png'), fullPage: true });
   });
@@ -180,7 +180,8 @@ try {
   await check('legacy routes, malicious return destination, browser storage failure, malformed registry and mobile auth', async () => {
     await page.goto(`${url}#/receipts?sample=intact&record=19`);
     await page.waitForSelector('.receipt-overview');
-    assert.equal(await page.locator('.commandbar h1').innerText(), 'Receipts');
+    assert.equal(await page.locator('.commandbar h1').innerText(), 'Verify'); // Receipts is a tab of the Verify result
+    assert.match(await page.evaluate(() => location.hash), /tab=receipts/);
     assert.equal(new URL(page.url()).search, ''); assert.match(await page.evaluate(() => location.hash), /sample=intact&record=19/); await assertNoOverflow(page, 'legacy receipts route');
     await page.goto(url); await frontDoorAuth(page, 'signup');
     await signup(page, 'route@example.test', 'route password safe 42');
@@ -212,7 +213,7 @@ try {
     await pendingPage.waitForFunction(() => location.hash.startsWith('#/app/sandbox'));
     const secondTab = await cancelContext.newPage(); await secondTab.goto(`${url}#/login`); await login(secondTab, 'tabs@example.test', 'tabs password safe 42');
     await secondTab.waitForFunction(() => location.hash.startsWith('#/app/sandbox'));
-    await clickNav(pendingPage, 'Samples');
+    await clickNav(pendingPage, 'Flight-log samples');
     let releaseFull;
     let startedResolve;
     const started = new Promise((resolve) => { startedResolve = resolve; });

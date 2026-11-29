@@ -59,7 +59,7 @@ The records written after sealing starts: their contents, their order and their 
   sibling site can write a "confirmed" pin just as easily (same caveat as above). Pins saved before the tick existed
   read "Files match · signer not confirmed" until re-added with the box ticked. A profile backup does not carry pins
   or compromised marks, so they don't move to another browser (not in scope).
-- Jobs (the "Sealed on this device" list and the Jobs page) live in IndexedDB on the same shared origin. A job holds
+- Jobs (the "Sealed on this device" list at the bottom of Seal) live in IndexedDB on the same shared origin. A job holds
   the job reference, package name, file count and size, receipt message (which includes the public key and, for one
   file, its name, size and SHA-256) and sealed time; never file contents or private keys. A sibling site could read or
   change them. The console drops malformed rows on read but cannot detect a well-formed altered one (for example, a

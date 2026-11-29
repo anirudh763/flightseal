@@ -61,12 +61,12 @@ try {
   page.on('console', (message) => { if (message.type() === 'error') runtimeErrors.push(message.text()); });
   await page.goto(url);
   await page.getByRole('link', { name: 'Seal files', exact: true }).click(); // the front door's primary action
-  await page.waitForFunction(() => location.hash === '#/app/protect' && document.querySelector('.commandbar h1')?.textContent === 'Seal & send');
+  await page.waitForFunction(() => location.hash === '#/app/protect' && document.querySelector('.commandbar h1')?.textContent === 'Seal');
   let handover, sealedPath, publicKey;
   // The checkers live on Verify and the sealers on Seal & send (R15).
   const goTo = async (screen) => {
     await page.evaluate((s) => { if (location.hash.split('?')[0] !== `#/app/${s}`) location.hash = `/app/${s}`; }, screen);
-    await page.waitForFunction((t) => document.querySelector('.commandbar h1')?.textContent === t, screen === 'verify' ? 'Verify' : 'Seal & send');
+    await page.waitForFunction((t) => document.querySelector('.commandbar h1')?.textContent === t, screen === 'verify' ? 'Verify' : 'Seal');
   };
   // A download click is not proof, so Seal more files asks once whether it saved. The receipt message was not kept in
   // these flows, so "I saved it" is not offered; "Discard it" moves on.
@@ -92,7 +92,7 @@ try {
     try {
       const pilot = await pilotContext.newPage();
       const recipient = await recipientContext.newPage();
-      await pilot.goto(`${url}#/app/protect`);
+      await pilot.goto(`${url}#/app/mavlink`); // Inspect MAVLink moved from Seal to Flight-log tools
       await pilot.getByRole('button', { name: 'Inspect flight sample' }).click();
       const captureLink = pilot.getByRole('link', { name: 'Download sample capture' });
       await captureLink.waitFor({ timeout: 5000 });
@@ -128,7 +128,7 @@ try {
     const pilot = await browser.newPage({ acceptDownloads: true });
     const recipient = await browser.newPage();
     try {
-      await pilot.goto(`${url}#/app/protect`);
+      await pilot.goto(`${url}#/app/mavlink`); // Inspect MAVLink moved from Seal to Flight-log tools
       await pilot.getByRole('button', { name: 'Inspect flight sample' }).click();
       const [capture] = await Promise.all([pilot.waitForEvent('download'), pilot.getByRole('link', { name: 'Download sample capture' }).click()]);
       const original = join(dir, capture.suggestedFilename());
@@ -181,8 +181,10 @@ try {
     }
   });
 
-  await check('Small file (embedded) is the default and keeps its controls', async () => {
-    assert.equal(await page.getByLabel('Small file: seal the whole file, up to 45 MiB').isChecked(), true);
+  await check('Large files (files, case details, proof ZIP) is the default; Small file keeps its controls', async () => {
+    assert.equal(await page.getByLabel('Large files: fingerprint only, files stay where they are').isChecked(), true);
+    assert.equal(await page.locator('#manifest-files').isVisible(), true);
+    await page.getByLabel('Small file: seal the whole file, up to 45 MiB').check();
     assert.equal(await page.locator('#protect-file').count(), 1);
     assert.equal(await page.locator('#manifest-files').isVisible(), false);
   });
@@ -246,7 +248,7 @@ try {
     const duplicates = await page.evaluate(() => { const ids = [...document.querySelectorAll('[id]')].map((el) => el.id); return ids.filter((id, i) => ids.indexOf(id) !== i); });
     assert.deepEqual(duplicates, []);
     await page.evaluate(() => { location.hash = '/app/protect'; });
-    await page.waitForFunction(() => document.querySelector('.commandbar h1')?.textContent === 'Seal & send');
+    await page.waitForFunction(() => document.querySelector('.commandbar h1')?.textContent === 'Seal');
     assert.equal(await page.locator('#manifest-handover-text').inputValue(), handover);
     await page.evaluate(() => { location.hash = '/app/verify'; }); // the checker lives on Verify
     await page.waitForFunction(() => document.querySelector('.commandbar h1')?.textContent === 'Verify');
@@ -593,7 +595,7 @@ try {
     // Small file: seal one, then check it with the forged message.
     const small = write('weak-check.log', Buffer.from('0\tflight\n'));
     await page.evaluate(() => { location.hash = '/app/protect'; });
-    await page.waitForFunction(() => document.querySelector('.commandbar h1')?.textContent === 'Seal & send');
+    await page.waitForFunction(() => document.querySelector('.commandbar h1')?.textContent === 'Seal');
     await page.getByLabel('Small file: seal the whole file, up to 45 MiB').check();
     await page.locator('#protect-file').setInputFiles(small);
     await page.getByRole('button', { name: 'Seal this file' }).click();
