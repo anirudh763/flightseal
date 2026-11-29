@@ -21,7 +21,7 @@ export function FrontDoor({ notice, sampleHref, installKind, onInstall, onFeedba
           <div className="front-door-action"><a className="button secondary" href={routeHash('verify')} aria-describedby="front-door-verify-for">Verify files</a><p id="front-door-verify-for" className="front-door-for">For the person receiving them</p></div>
           <a className="front-door-sample" href={sampleHref}>Try a sample</a>
         </div>
-        <p className="front-door-note">Files stay on this device. No account needed. <a href={routeHash('help')}>How checking works</a></p>
+        <p className="front-door-note">Files stay on this device. No account needed.</p>
       </section>
     </main>
     <FooterLinks onFeedback={onFeedback} onInstall={onInstall}>

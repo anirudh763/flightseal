@@ -294,6 +294,7 @@ try {
 
   await check('inspection: findings bind to the capture; withheld when it is not delivered; cleared when it is deselected', async () => {
     let page = await openSeal(sender);
+    await page.evaluate(() => { location.hash = '/app/mavlink'; }); // Inspect MAVLink moved from Seal to Flight-log tools
     await page.getByRole('button', { name: 'Inspect flight sample' }).click();
     const [capture] = await Promise.all([page.waitForEvent('download'), page.getByRole('link', { name: 'Download sample capture' }).click()]);
     const capturePath = join(dir, capture.suggestedFilename()); await capture.saveAs(capturePath);
@@ -310,6 +311,7 @@ try {
     assert.match(withheld.text, /Findings withheld: their source capture \(item 1\) was not delivered or differs/);
     // The operator deselects the capture: the findings are cleared, with a notice, and the seal carries none.
     page = await openSeal(sender);
+    await page.evaluate(() => { location.hash = '/app/mavlink'; }); // Inspect MAVLink moved from Seal to Flight-log tools
     await page.getByRole('button', { name: 'Inspect flight sample' }).click();
     await page.getByRole('button', { name: 'Prepare evidence package' }).click();
     await fillCase(page, { files: [flight, note], caseId: 'HW-SUPPORT-011', roles: { 'flight-export': '1. flight.tlog' } });

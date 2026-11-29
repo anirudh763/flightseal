@@ -2,9 +2,9 @@
 
 Moved from the README on 2026-11-28.
 
-## Seal & send: seal a flight log and hand over the receipt
+## Seal: seal a flight log and hand over the receipt
 
-The workspace's first screen, **Seal & send** (`#/app/protect`, or **Seal a flight log** on the landing page), does
+The workspace's first screen, **Seal** (`#/app/protect`, or **Seal a flight log** on the landing page), does
 the whole job for two people. Nothing is uploaded.
 
 1. **Pilot or operator:** after downloading a flight, choose the log file (any type up to 45 MiB: PX4 `.ulg`,
@@ -118,7 +118,7 @@ collection, or email waitlist is active.
 
 **[Open HashWing](https://anirudh763.github.io/flightseal/)**: choose a sealed log and optionally its receipts and
 an independently trusted public key. The canonical light console runs the C++/OpenSSL verifier locally in a worker;
-files are not uploaded unless you choose Save in self-hosted server mode. Seal & send, Samples, Verify, Records, Receipts, Video and Trust each have an address.
+files are not uploaded unless you choose Save in self-hosted server mode. Seal, Verify and Trust are the sidebar; Flight-log samples, Inspect MAVLink and Benchmarks are under Flight-log tools; Records and Receipts are tabs of a Verify result; each has an address.
 After a successful online visit, the console and small examples can reload offline. The full PX4 download is opt-in.
 
 The 800-record example is synthetic. The 2,422-record and 64,542-record examples are selected/converted public PX4

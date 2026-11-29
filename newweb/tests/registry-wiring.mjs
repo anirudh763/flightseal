@@ -71,7 +71,9 @@ function watch(page, label) {
 async function newContext(width = 1440) {
   return browser.newContext({ serviceWorkers: 'block', acceptDownloads: true, viewport: { width, height: 900 } });
 }
-async function go(page, screen) {
+// Moved pages: the job list is at the bottom of Seal (old Jobs address) and Trust is `#/app/trust` (old Help address).
+async function go(page, name) {
+  const screen = ({ jobs: 'protect', help: 'trust' })[name] || name;
   await page.evaluate((s) => { location.hash = `/app/${s}`; }, screen);
   await page.locator(`#page-${screen}`).waitFor();
 }
@@ -275,11 +277,10 @@ try {
       const text = await page.locator('body').innerText();
       for (const s of ['Company registry', "Your company's keys", 'Export pending proofs', 'Test sign-in', 'Sign in to the company registry', "The registry's record"]) assert.ok(!text.includes(s), `${screen} shows ${s}`);
     }
-    // AC-60: the job list sits under the sealing result and Jobs works, with no registry chip, request or database.
+    // AC-60, revised: the job list sits at the bottom of Seal, with no registry chip, request or database.
     await go(page, 'protect');
-    await page.locator('.jobs-recent').getByText('off-flight.ulg.fseal').waitFor();
-    assert.equal(await page.locator('.jobs-recent .jobs-status').first().innerText(), 'Sealed locally');
-    await go(page, 'jobs');
+    await page.locator('.jobs-screen').getByText('off-flight.ulg.fseal').waitFor();
+    assert.equal(await page.locator('.jobs-screen .jobs-status').first().innerText(), 'Sealed locally');
     assert.deepEqual(await page.locator('.jobs-table tbody .jobs-name').allInnerTexts(), ['off-flight.ulg.fseal']);
     await page.goto(`${flagOff.url}console/#/app/verify?share=${'A'.repeat(43)}`);
     await page.locator('#page-verify').waitFor();
@@ -290,12 +291,12 @@ try {
     assert.equal(await page.locator('#check-file').isVisible(), true);
     await go(page, 'protect');
     await page.getByRole('navigation', { name: 'Primary navigation' }).getByRole('link', { name: 'Trust', exact: true }).click();
-    await page.locator('#page-help').waitFor();
+    await page.locator('#page-trust').waitFor();
     await page.getByRole('heading', { name: 'Trusted companies' }).waitFor();
     await page.getByRole('heading', { name: 'Your signing key' }).waitFor();
     assert.equal(await page.getByRole('heading', { name: 'Company registry' }).count(), 0);
     assert.equal(await page.getByRole('heading', { name: "Your company's keys" }).count(), 0);
-    assert.deepEqual(await page.locator('main .help-layout .panel-head h2').allInnerTexts(), ['Trusted companies', 'Your signing key', 'Trust and limits', 'Limits'], 'flag off: neither registry section');
+    assert.deepEqual(await page.locator('main .help-layout .panel-head h2').allInnerTexts(), ['Trusted companies', 'Your signing key', 'Local profile'], 'flag off: neither registry section');
     const dbs = await page.evaluate(async () => (await indexedDB.databases()).map((d) => d.name));
     assert.ok(!dbs.some((n) => n.startsWith('hashwing-outbox')), dbs.join());
     assert.deepEqual(foreign, []);
@@ -320,7 +321,7 @@ try {
     assert.match(await page.locator('.registry-summary').innerText(), /^0 registered · 1 not yet registered$/);
     const notice = page.locator('.registry-list .registry-notice', { hasText: 'Sign in to the company registry to send these.' });
     await notice.getByRole('button', { name: 'Sign in' }).click();
-    await page.locator('#page-help').waitFor();
+    await page.locator('#page-trust').waitFor();
     await page.getByRole('heading', { name: 'Company registry' }).waitFor();
     await page.getByRole('heading', { name: 'Test sign-in (local only)' }).waitFor();
     assert.equal(await page.locator('#registry-token').getAttribute('type'), 'password');
@@ -789,7 +790,7 @@ try {
     await notice.waitFor({ timeout: 30000 });
     assert.notEqual(await rowOf(page, 'flight-401.ulg').locator(':scope > summary .status-label').textContent(), 'Registered');
     await notice.getByRole('button', { name: 'Sign in' }).click();
-    await page.locator('#page-help').waitFor();
+    await page.locator('#page-trust').waitFor();
     await page.locator('#registry-token').fill(await tokenFor('pilot-1'));
     await page.locator('#company-registry').getByRole('button', { name: 'Sign in' }).click();
     await go(page, 'protect');
@@ -1243,7 +1244,7 @@ try {
       await profileIn(d, 'discard@example.test', 'login');
       await signIn(d, 'discard-pilot', 'pilot');
       await d.reload();
-      await d.locator('#page-help').waitFor();
+      await d.locator('#page-trust').waitFor();
       await d.locator('#company-registry').getByText('Signed in to the company registry as discard-pilot').waitFor({ timeout: 10000 });
       assert.equal(await d.evaluate(() => JSON.parse(sessionStorage.getItem('flightseal_session_v1') || 'null')?.kind), 'account', 'still logged in');
       // A tab that missed the logout message (frozen, or hidden) logs out when it is shown again: only the shared mark is
@@ -1318,18 +1319,18 @@ try {
         assert.deepEqual(await shownJobs(), ALL.map((n) => `${n}.fseal`).sort());
         await pick('Registered', 'registered');
         await jp.locator('#jobs-search').fill('jobs-');
-        await jp.waitForFunction(() => location.hash === '#/app/jobs?q=jobs-&status=registered');
+        await jp.waitForFunction(() => location.hash === '#/app/protect?q=jobs-&status=registered');
         assert.deepEqual(await shownJobs(), [`${REG}.fseal`]);
         await jp.goBack();
-        await jp.waitForFunction(() => location.hash === '#/app/jobs?status=registered');
+        await jp.waitForFunction(() => location.hash === '#/app/protect?status=registered');
         await jp.goBack();
-        await jp.waitForFunction(() => location.hash === '#/app/jobs');
+        await jp.waitForFunction(() => location.hash === '#/app/protect');
         assert.equal(await jp.locator('#jobs-status-filter').inputValue(), '', 'Back restores All');
         assert.equal((await shownJobs()).length, 3);
         await pick('Registered', 'registered');
         await jp.locator('#jobs-search').fill('no-such-job');
         await jp.getByRole('button', { name: 'Clear search' }).click();
-        await jp.waitForFunction(() => location.hash === '#/app/jobs?status=registered');
+        await jp.waitForFunction(() => location.hash === '#/app/protect?status=registered');
         assert.deepEqual(await shownJobs(), [`${REG}.fseal`], 'Clear search keeps the status');
         await jp.evaluate(() => { location.hash = '/app/jobs?status=bogus'; });
         await jp.locator('.jobs-table caption').waitFor();
@@ -1407,7 +1408,7 @@ try {
         await pick('Registered', 'registered');
         await jp.getByText('No jobs with this status.').waitFor();
         await jp.getByRole('button', { name: 'Show all jobs' }).click();
-        await jp.waitForFunction(() => location.hash === '#/app/jobs');
+        await jp.waitForFunction(() => location.hash === '#/app/protect');
         assert.equal((await shownJobs()).length, 3);
         assert.equal(await jp.evaluate(() => document.activeElement?.id), 'jobs-status-filter');
       });
@@ -1616,8 +1617,8 @@ try {
     try {
       await check('AC-59 (flag on): Trust shows Trusted companies, Your signing key, Company registry, Your company\'s keys, then Trust and limits; signed out, the keys section asks to sign in', async () => {
         await kp.goto(`${flagOn.url}#/app/help`);
-        await kp.locator('#page-help').waitFor();
-        assert.deepEqual(await kp.locator('main .help-layout .panel-head h2').allInnerTexts(), ['Trusted companies', 'Your signing key', 'Company registry', "Your company's keys", 'Trust and limits', 'Limits']);
+        await kp.locator('#page-trust').waitFor();
+        assert.deepEqual((await kp.locator('main .help-layout .panel-head h2').allInnerTexts()).filter((h) => h !== 'Local profile'), ['Trusted companies', 'Your signing key', 'Company registry', "Your company's keys"]); // Trust and limits and Limits moved to Help
         await panel.getByText("Sign in under Company registry to see your company's keys.").waitFor();
         assert.deepEqual(await shownButtons(), []);
       });
@@ -1756,7 +1757,7 @@ try {
         await kp.route(isList, abort);
         try {
           await kp.reload();
-          await kp.locator('#page-help').waitFor();
+          await kp.locator('#page-trust').waitFor();
           await panel.getByText("Couldn't reach the company registry. Try again in a few minutes.").waitFor({ timeout: 15000 });
           assert.equal(await panel.getByRole('button', { name: /^(Enroll|Replace) / }).count(), 0, 'no key action without the list');
         } finally { await kp.unroute(isList, abort); }
@@ -2042,7 +2043,7 @@ try {
 
       await check('a pilot Verified left open drops to "Files match · signer not confirmed" when its authorization ends (fake clock)', async () => {
         await cp.clock.install();
-        await cp.reload(); await cp.locator('#page-help').waitFor();
+        await cp.reload(); await cp.locator('#page-trust').waitFor();
         await verifyPilot({ company: 'Pilot Co' }, 'Verified');
         await cp.clock.fastForward(15 * 86400_000);
         await cp.waitForFunction(() => document.querySelector('#verdict-heading')?.textContent === 'Files match · signer not confirmed', null, { timeout: 15000 });
@@ -2055,7 +2056,7 @@ try {
         await cp.locator('#tc-burned-note').fill('lost tablet');
         await cp.getByRole('button', { name: 'Mark fingerprint compromised' }).click();
         await cp.getByText(/^Marked compromised on \d{4}-\d\d-\d\d · lost tablet$/).waitFor();
-        await cp.reload(); await cp.locator('#page-help').waitFor();
+        await cp.reload(); await cp.locator('#page-trust').waitFor();
         await cp.getByText(/· lost tablet$/).waitFor();
         await verifyPilot({}, 'Signed by a key marked compromised');
         await axe(cp, 'compromised list');

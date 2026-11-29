@@ -44,30 +44,36 @@ async function loadFreshDemo(page) {
 }
 async function loadLandingDemo(page) {
   await page.goto(url);
-  await page.evaluate(() => { location.hash = '#/app/sandbox?sample=intact'; }); // the flight-log sample (Samples, under More tools) runs the real engine
+  await page.evaluate(() => { location.hash = '#/app/sandbox?sample=intact'; }); // the flight-log sample (Flight-log tools) runs the real engine
   await waitResult(page, 'Intact');
 }
-// "Local profile" sits under More tools while no profile is open (front-path change); its page links to a new profile.
+// "Local profile" is a link on Trust while no profile is open; its page links to a new profile.
 async function openLocalProfile(page, mode = 'login') {
   if (!(await page.locator('#primary-nav').isVisible())) await page.locator('.rail-menu').click();
-  const more = page.locator('#primary-nav .nav-more');
-  if (!(await more.evaluate((d) => d.open))) await more.locator('summary').click();
-  await more.getByRole('link', { name: 'Local profile', exact: true }).click();
+  await page.locator('#primary-nav').getByRole('link', { name: 'Trust', exact: true }).click();
+  await page.getByRole('link', { name: 'Open or create a local profile', exact: true }).click();
   await page.waitForSelector('#auth-email');
   if (mode === 'signup') { await page.locator('.auth-switch').getByRole('link', { name: 'Create a local profile' }).click(); await page.waitForSelector('#auth-confirm'); }
 }
-// Samples, Video, Benchmarks and System sit behind the rail's "More tools" disclosure.
+// Flight-log samples, Inspect MAVLink and Benchmarks sit behind the rail's "Flight-log tools" disclosure.
+// Seal opens on Large files (the proof-bundle path); tests of the whole-file path pick Small file first.
+async function useSmallFile(page) {
+  const small = page.getByLabel('Small file: seal the whole file, up to 45 MiB');
+  if (await small.count() && !(await small.isChecked())) await small.check();
+}
 async function clickNav(page, name) {
   const nav = page.getByRole('navigation', { name: 'Primary navigation' });
   const link = nav.getByRole('link', { name, exact: true });
   if (!(await link.isVisible())) { const more = nav.locator('.nav-more'); if (!(await more.evaluate((d) => d.open))) await more.locator('summary').click(); }
   await link.click();
 }
-async function route(page, screen) {
-  const heading = ({ sandbox: 'Samples', verify: 'Verify', records: 'Records', receipts: 'Receipts', video: 'Video', help: 'Trust' })[screen];
+// Records and Receipts are tabs of a Verify result (`#/app/verify?tab=records`); Trust is `#/app/trust`; Help is `#/app/guide`.
+const SCREENS = { sandbox: ['sandbox', 'Flight-log samples'], verify: ['verify', 'Verify'], records: ['verify', 'Verify', 'records'], receipts: ['verify', 'Verify', 'receipts'], video: ['video', 'Video'], help: ['trust', 'Trust'], trust: ['trust', 'Trust'], guide: ['guide', 'Help'], protect: ['protect', 'Seal'] };
+async function route(page, name) {
+  const [screen, heading, tab] = SCREENS[name];
   const before = await page.evaluate(() => document.querySelector('.commandbar h1')?.id || null);
-  await page.evaluate((s) => { location.hash = `/app/${s}`; }, screen);
-  await page.waitForFunction((s) => location.hash === `#/app/${s}`, screen);
+  await page.evaluate(([s, t]) => { location.hash = `/app/${s}${t ? `?tab=${t}` : ''}`; }, [screen, tab]);
+  await page.waitForFunction(([s, t]) => location.hash === `#/app/${s}${t ? `?tab=${t}` : ''}`, [screen, tab]);
   await page.waitForFunction((expected) => document.querySelector('.commandbar h1')?.textContent === expected, heading);
   // Changing screens moves focus to the new page heading one animation frame later (an alias such as #/sandbox to
   // #/app/sandbox keeps the screen and moves nothing). Wait for that move, or it can land after the next step and
@@ -124,7 +130,7 @@ try {
   const initialStarted = performance.now();
   await page.goto(url);
   assert.equal(await page.locator('#page-landing').textContent(), 'HashWing', 'first load is the front door');
-  await page.evaluate(() => { location.hash = '#/app/sandbox?sample=intact'; }); // Try a sample now opens the support case; the 800-record sample is under More tools
+  await page.evaluate(() => { location.hash = '#/app/sandbox?sample=intact'; }); // Try a sample now opens the support case; the 800-record sample is under Flight-log tools
   await waitResult(page, 'Intact');
   await page.waitForFunction(() => document.querySelector('.result-stat')?.textContent.includes('800'));
   assert.equal(await page.getByLabel('Choose source or sealed log').count(), 1, 'the shared upload control has a direct action name');
@@ -177,30 +183,29 @@ try {
     assert.equal(view.linesInView && view.rolesInView, true, 'the three lines and every per-artifact line sit above the fold at 1440x900');
     assert.equal(view.openPanels, 0, 'no other panel is open');
     const rail = page.locator('#primary-nav');
-    assert.deepEqual(await rail.locator('a:visible').allTextContents(), ['Seal & send', 'Verify', 'Jobs', 'Trust'], 'at most five primary items');
-    assert.equal(await rail.locator('.nav-more').evaluate((d) => d.open), false, 'More tools is collapsed');
+    assert.deepEqual(await rail.locator('a:visible').allTextContents(), ['Seal', 'Verify', 'Trust'], 'three primary items');
+    assert.equal(await rail.locator('.nav-more').evaluate((d) => d.open), false, 'Flight-log tools is collapsed');
   });
 
   await check('workspace utilities preserve keyboard access without crowding the header', async () => {
     await route(page, 'verify');
     assert.equal(await page.locator('.commandbar #workbench-file').count(), 0);
     assert.equal(await page.locator('#workbench-file').count(), 1);
-    const utilities = page.locator('.install-tools > summary');
-    await utilities.press('Enter');
-    await page.getByRole('button', { name: 'Prepare offline', exact: true }).waitFor();
-    await page.getByRole('button', { name: 'Prepare offline', exact: true }).press('Escape');
-    assert.equal(await page.locator('.install-tools').getAttribute('open'), null);
-    assert.equal(await utilities.evaluate((el) => el === document.activeElement), true);
+    // Offline and install controls live on the one Help page, reached from the footer (no per-page disclosure).
+    assert.equal(await page.locator('.install-tools').count(), 0, 'no offline disclosure on Verify');
+    await page.locator('footer').getByRole('link', { name: 'Help', exact: true }).click();
+    await page.waitForFunction(() => location.hash === '#/app/guide' && document.querySelector('.commandbar h1')?.textContent === 'Help');
+    await page.waitForFunction(() => document.activeElement?.id === 'page-guide'); // route focus lands first, then the test moves it
+    await page.getByRole('button', { name: 'Prepare offline', exact: true }).focus();
+    assert.equal(await page.getByRole('button', { name: 'Prepare offline', exact: true }).evaluate((el) => el === document.activeElement), true);
     await page.setViewportSize({ width: 375, height: 667 });
-    // No profile is open, so Local profile is a link under More tools rather than a menu in the bar.
+    // No profile is open, so Local profile is a link on Trust rather than a menu in the bar.
     assert.equal(await page.locator('.profile-menu').count(), 0);
-    await page.locator('.rail-menu').click();
-    await page.locator('#primary-nav .nav-more > summary').click();
-    const entry = await page.locator('#primary-nav .nav-more').getByRole('link', { name: 'Local profile', exact: true }).boundingBox();
-    assert.ok(entry.y >= 0 && entry.y + entry.height <= 667, JSON.stringify(entry));
-    await page.locator('#primary-nav .nav-more > summary').press('Escape');
-    assert.equal(await page.locator('#primary-nav .nav-more').getAttribute('open'), null);
-    await page.locator('.rail-menu').click();
+    await route(page, 'trust');
+    const entry = page.getByRole('link', { name: 'Open or create a local profile', exact: true });
+    await entry.scrollIntoViewIfNeeded();
+    const box = await entry.boundingBox();
+    assert.ok(box.y >= 0 && box.y + box.height <= 667 && box.height >= 44, JSON.stringify(box));
     await page.setViewportSize({ width: 1440, height: 1000 });
   });
 
@@ -212,7 +217,7 @@ try {
     const selectedUrl = new URL(page.url());
     assert.equal(selectedUrl.search, '', 'sample identity is not sent as an HTTP query string');
     assert.match(selectedUrl.hash, /sample=intact/);
-    await clickNav(page, 'Samples');
+    await clickNav(page, 'Flight-log samples');
     await waitResult(page, 'Intact');
     await page.goto(`${url}#/sandbox?sample=tampered`);
     await page.reload();
@@ -420,12 +425,12 @@ try {
     assert.match(await page.locator('.source-metadata').textContent(), /ULog.*SHA-256 [0-9a-f]{64}/);
     assert.match(await page.locator('.gps-plot').getAttribute('aria-label'), /sampled recorded coordinates plotted locally/);
     assert.match(await page.locator('.series-plots').textContent(), /Altitude/);
-    await page.getByRole('navigation', { name: 'Primary navigation' }).getByRole('link', { name: 'Records' }).click();
-    assert.match(await page.locator('.detail-panel').textContent(), /Source payload bytes · FSRAW001/);
+    await page.getByRole('button', { name: 'Records', exact: true }).click(); // Records is a tab of the result, not a sidebar item
+    await page.waitForFunction(() => /Source payload bytes · FSRAW001/.test(document.querySelector('.detail-panel')?.textContent || ''));
     await page.getByRole('button', { name: 'Clear imported session' }).click();
     await page.waitForFunction(() => !document.querySelector('#result-heading')).catch(async () => assert.fail(`ULog clear did not finish: ${(await page.locator('body').innerText()).slice(0, 1200)}`));
 
-    await clickNav(page, 'Samples');
+    await clickNav(page, 'Flight-log samples');
     await page.getByRole('button', { name: 'Load telemetry sample' }).click();
     await waitResult(page, 'Intact');
     await page.waitForFunction(() => document.querySelector('.telemetry-panel')?.textContent.includes('256 decoded points')).catch(async () => assert.fail(`synthetic ULog telemetry preview missing: ${(await page.locator('body').innerText()).slice(0, 1600)}`));
@@ -448,7 +453,7 @@ try {
     const selectedPointLabel = await page.locator(`#telemetry-point option[value="${selectedMapPointIndex}"]`).textContent();
     await selectedMapPoint.focus();
     await selectedMapPoint.press('Enter');
-    await page.waitForFunction(() => location.hash.startsWith('#/app/records')).catch(async () => assert.fail(`telemetry point did not navigate to canonical Records: ${await page.evaluate(() => location.hash)}; ${(await page.locator('body').innerText()).slice(0, 900)}`));
+    await page.waitForFunction(() => /^#\/app\/verify\?(.*&)?tab=records/.test(location.hash)).catch(async () => assert.fail(`telemetry point did not navigate to the Records tab: ${await page.evaluate(() => location.hash)}; ${(await page.locator('body').innerText()).slice(0, 900)}`));
     await page.waitForFunction(() => document.querySelector('#record-detail-title')?.textContent === 'Record 0').catch(async () => assert.fail(`selected source record did not open: ${(await page.locator('.detail-panel').innerText()).slice(0, 900)}`));
     await page.getByRole('button', { name: 'Video' }).click();
     await page.waitForFunction(() => location.hash.startsWith('#/app/video')).catch(async () => assert.fail(`Video navigation failed: ${await page.evaluate(() => location.hash)}`));
@@ -459,12 +464,13 @@ try {
     const videoTimestamp = videoControls.match(/telemetry from record [\d,]+ at ([\d,]+) µs/)?.[1].replaceAll(',', '');
     assert.ok(selectedTimestamp && selectedTimestamp === videoTimestamp, `selected point ${selectedPointLabel}; video selection ${videoControls}`);
     assert.match(await page.locator('.video-sync-controls').textContent(), /source byte/);
+    await clickNav(page, 'Flight-log samples'); // Export PDF sits in Source and report actions, which Video no longer shows
     if (!(await page.getByRole('button', { name: 'Export PDF' }).isVisible())) await page.locator('.source-actions > summary').click();
     const [pdfDownload] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Export PDF' }).first().click()]);
     const report = await PDFDocument.load(readFileSync(await pdfDownload.path()), { updateMetadata: false });
     assert.equal(report.getTitle(), 'HashWing integrity report');
     assert.equal(report.getCreationDate(), undefined);
-    await clickNav(page, 'Samples');
+    await clickNav(page, 'Flight-log samples');
     await page.getByRole('button', { name: 'Flip one payload byte' }).click();
     await page.waitForFunction(() => document.querySelector('.first-failure')?.textContent.includes('bad-link'), null, { timeout: 30000 });
     assert.equal(await page.getByRole('button', { name: 'Clear imported session' }).count(), 1, 'temporary native import stays available while derived output is open');
@@ -476,7 +482,7 @@ try {
     if (await page.getByRole('button', { name: 'First', exact: true }).isEnabled()) await page.getByRole('button', { name: 'First', exact: true }).click();
     await page.locator('.record-list button').first().click();
     await page.waitForFunction(() => document.querySelector('#record-detail-title')?.textContent === 'Record 0');
-    await clickNav(page, 'Samples');
+    await clickNav(page, 'Flight-log samples');
     const [afterMutation] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Download text report' }).click()]);
     assert.match(readFileSync(await afterMutation.path(), 'utf8'), /bad-link/);
     await page.getByRole('button', { name: 'Clear imported session' }).click();
@@ -695,7 +701,7 @@ try {
     await auditAxe(page, '375px receipts');
     for (const [width, height] of [[1440, 900], [375, 812]]) {
       await page.setViewportSize({ width, height });
-      for (const screen of ['sandbox', 'verify', 'records', 'receipts', 'video', 'help']) {
+      for (const screen of ['sandbox', 'verify', 'records', 'receipts', 'video', 'help', 'guide']) {
         await route(page, screen);
         const dimensions = await page.evaluate(() => ({ scroll: document.documentElement.scrollWidth, client: document.documentElement.clientWidth }));
         assert.ok(dimensions.scroll <= dimensions.client + 1, `${width}x${height} ${screen}: ${JSON.stringify(dimensions)}`);
@@ -770,7 +776,7 @@ try {
       }
       return false;
     }, required, { timeout: 60000 });
-    await offlinePage.locator('.install-tools > summary').click();
+    await route(offlinePage, 'guide'); // Prepare offline is on the Help page
     await offlinePage.getByRole('button', { name: 'Prepare offline' }).click();
     await offlinePage.waitForFunction(() => document.querySelector('.offline-note')?.textContent.includes('ready on this device'), null, { timeout: 60000 });
     await route(offlinePage, 'sandbox');
@@ -795,52 +801,62 @@ try {
   await check('rail navigation updates focused route and preserves the checked evidence', async () => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await loadLandingDemo(page);
-    for (const [screen, title] of [['verify', 'Verify'], ['records', 'Records'], ['receipts', 'Receipts'], ['video', 'Video'], ['help', 'Trust'], ['sandbox', 'Samples']]) {
+    for (const [screen, title] of [['verify', 'Verify'], ['trust', 'Trust'], ['benchmarks', 'Benchmarks'], ['mavlink', 'Inspect MAVLink'], ['sandbox', 'Flight-log samples']]) {
       await clickNav(page, title);
       await page.waitForFunction((target) => document.activeElement?.id === `page-${target}`, screen, { timeout: 1500 });
     }
     assert.match(await page.locator('.result-stat').textContent(), /800/);
     const rail = page.getByRole('navigation', { name: 'Primary navigation' });
-    assert.equal(await rail.locator('.nav-more').evaluate((d) => d.open), true, 'More tools stays open on a secondary page');
-    assert.equal(await rail.getByRole('link', { name: 'Samples', exact: true }).getAttribute('aria-current'), 'page');
+    assert.equal(await rail.locator('.nav-more').evaluate((d) => d.open), true, 'Flight-log tools stays open on one of its pages');
+    assert.equal(await rail.getByRole('link', { name: 'Flight-log samples', exact: true }).getAttribute('aria-current'), 'page');
     await page.getByRole('navigation', { name: 'Primary navigation' }).getByRole('link', { name: 'Verify' }).click();
+    // Records is a tab of the Verify result: it keeps the sample and record, and the sidebar still marks Verify.
+    await page.getByRole('navigation', { name: 'Result views' }).getByRole('link', { name: 'Records', exact: true }).click();
+    assert.match(await page.evaluate(() => location.hash), /^#\/app\/verify\?sample=intact&record=\d+&tab=records$/, 'the Records tab keeps the sample and record in its link');
+    assert.equal(await rail.getByRole('link', { name: 'Verify', exact: true }).getAttribute('aria-current'), 'page');
+    await page.getByRole('navigation', { name: 'Result views' }).getByRole('link', { name: 'Result', exact: true }).click();
+    // A typed key survives leaving Verify and coming back (editing the key clears the old result, as before).
     await page.locator('#trusted-key').fill('editing');
-    await clickNav(page, 'Records');
-    assert.match(await page.evaluate(() => location.hash), /^#\/app\/records\?sample=intact&record=\d+$/, 'Records keeps the sample and record in its link');
-    await page.getByRole('navigation', { name: 'Primary navigation' }).getByRole('link', { name: 'Verify' }).click();
+    await rail.getByRole('link', { name: 'Trust', exact: true }).click(); await page.waitForSelector('#page-trust');
+    await rail.getByRole('link', { name: 'Verify', exact: true }).click(); await page.waitForSelector('#page-verify');
     assert.equal(await page.locator('#trusted-key').inputValue(), 'editing');
     await page.goto(`${url}#/protect`); await page.waitForSelector('#page-protect');
-    await page.waitForFunction(() => document.querySelector('.nav-more')?.open === false, null, { timeout: 3000 }).catch(() => assert.fail('More tools starts closed on a primary page'));
-    // AC-04, changed on purpose: the primary links are Seal & send, Verify, Jobs and Trust;
-    // Records and Receipts moved under More tools with their routes kept.
-    for (const name of ['Records', 'Receipts', 'Samples', 'Video', 'Benchmarks', 'System']) assert.equal(await rail.getByRole('link', { name, exact: true }).isVisible(), false, `${name} is behind More tools`);
-    assert.deepEqual(await rail.locator('a:visible').allTextContents(), ['Seal & send', 'Verify', 'Jobs', 'Trust'], 'only the primary links show, in order');
-    assert.equal(await page.locator('.session-strip').isVisible(), false, 'Seal & send hides the workbench session strip');
-    assert.equal(await page.locator('.source-actions').isVisible(), false, 'Seal & send hides the workbench source actions');
+    await page.waitForFunction(() => document.querySelector('.nav-more')?.open === false, null, { timeout: 3000 }).catch(() => assert.fail('Flight-log tools starts closed on a primary page'));
+    // AC-04, changed on purpose again: the sidebar is Seal, Verify and Trust. Records and Receipts are tabs of a Verify
+    // result, the job list is at the bottom of Seal, Video opens from a flight-log result, System is local-server only
+    // (/settings), and Local profile is on Trust.
+    for (const name of ['Flight-log samples', 'Inspect MAVLink', 'Benchmarks']) assert.equal(await rail.getByRole('link', { name, exact: true }).isVisible(), false, `${name} is behind Flight-log tools`);
+    for (const name of ['Records', 'Receipts', 'Jobs', 'Video', 'System', 'Samples', 'Local profile']) assert.equal(await rail.getByRole('link', { name, exact: true }).count(), 0, `${name} is not a sidebar item`);
+    assert.deepEqual(await rail.locator('a:visible').allTextContents(), ['Seal', 'Verify', 'Trust'], 'only the primary links show, in order');
+    assert.equal(await page.locator('.session-strip').isVisible(), false, 'Seal hides the workbench session strip');
+    assert.equal(await page.locator('.source-actions').isVisible(), false, 'Seal hides the workbench source actions');
     await rail.locator('.nav-more summary').click();
-    assert.deepEqual(await rail.locator('.nav-more a').allTextContents(), ['Records', 'Receipts', 'Samples', 'Video', 'Benchmarks', 'System', 'Local profile'], 'More tools holds the six secondary pages, then Local profile');
+    assert.deepEqual(await rail.locator('.nav-more a').allTextContents(), ['Flight-log samples', 'Inspect MAVLink', 'Benchmarks'], 'Flight-log tools holds the three flight-log pages');
     await rail.locator('.nav-more summary').press('Escape');
-    assert.equal(await rail.locator('.nav-more').evaluate((d) => d.open), false, 'Escape closes More tools');
-    await page.goto(`${url}#/video`); await page.waitForSelector('#page-video');
-    await page.waitForFunction(() => document.querySelector('.nav-more')?.open === true, null, { timeout: 3000 }).catch(() => assert.fail('a secondary page opens More tools by itself'));
-    assert.equal(await rail.getByRole('link', { name: 'Video', exact: true }).getAttribute('aria-current'), 'page');
+    assert.equal(await rail.locator('.nav-more').evaluate((d) => d.open), false, 'Escape closes Flight-log tools');
+    await page.goto(`${url}#/app/benchmarks`); await page.waitForSelector('#page-benchmarks');
+    await page.waitForFunction(() => document.querySelector('.nav-more')?.open === true, null, { timeout: 3000 }).catch(() => assert.fail('a Flight-log tools page opens the group by itself'));
+    assert.equal(await rail.getByRole('link', { name: 'Benchmarks', exact: true }).getAttribute('aria-current'), 'page');
     await page.setViewportSize({ width: 320, height: 900 });
     await page.goto(`${url}#/protect`); await page.waitForSelector('#page-protect');
     await page.getByRole('button', { name: 'Menu' }).click();
     await rail.locator('.nav-more summary').focus(); await page.keyboard.press('Escape');
-    assert.equal(await page.locator('#primary-nav').isVisible(), false, 'Escape on a closed More tools still closes the mobile menu');
+    assert.equal(await page.locator('#primary-nav').isVisible(), false, 'Escape on a closed Flight-log tools still closes the mobile menu');
     await page.setViewportSize({ width: 1440, height: 900 });
   });
 
   await check('page shell: workbench strip on evidence screens, one profile menu, full-height rail, 44px shell targets', async () => {
     await page.setViewportSize({ width: 1440, height: 900 });
-    // AC-66
-    for (const [screen, shown] of [['protect', false], ['jobs', false], ['help', false], ['verify', true], ['records', true], ['receipts', true], ['sandbox', true], ['video', true], ['benchmarks', false], ['system', true]]) {
-      await page.goto(`${url}#/app/${screen}`); await page.waitForSelector(`#page-${screen}`);
-      assert.equal(await page.locator('.session-strip').isVisible(), shown, `${screen}: session strip ${shown ? 'shown' : 'hidden'}`);
-      assert.equal(await page.locator('.source-actions').isVisible(), shown, `${screen}: Source and report actions ${shown ? 'shown' : 'hidden'}`);
+    // AC-66, revised: from a fresh tab, the session strip and Source and report actions show only where they act
+    // (Flight-log samples; a Verify result adds them there). Old addresses land on their new pages.
+    const freshTab = await page.context().newPage();
+    for (const [screen, landed, shown] of [['protect', 'protect', false], ['jobs', 'protect', false], ['help', 'trust', false], ['verify', 'verify', false], ['records', 'verify', false], ['receipts', 'verify', false], ['sandbox', 'sandbox', true], ['video', 'video', false], ['benchmarks', 'benchmarks', false], ['mavlink', 'mavlink', false], ['guide', 'guide', false], ['system', 'verify', false]]) {
+      await freshTab.goto(`${url}#/app/${screen}`); await freshTab.waitForSelector(`#page-${landed}`);
+      assert.equal(await freshTab.locator('.session-strip').isVisible(), shown, `${screen}: session strip ${shown ? 'shown' : 'hidden'}`);
+      assert.equal(await freshTab.locator('.source-actions').isVisible(), shown, `${screen}: Source and report actions ${shown ? 'shown' : 'hidden'}`);
     }
-    // AC-61, revised: with no profile open the bar has no profile menu; "Local profile" is under More tools.
+    await freshTab.close();
+    // AC-61, revised: with no profile open the bar has no profile menu; "Local profile" is a link on Trust.
     await page.goto(`${url}#/app/protect`); await page.waitForSelector('#page-protect');
     const bar = page.locator('.commandbar');
     assert.equal(await bar.locator('.profile-menu').count(), 0, 'no profile menu in the bar without an open profile');
@@ -854,9 +870,9 @@ try {
     await page.locator('.auth-restore > summary').click();
     assert.equal(await page.getByRole('button', { name: 'Check backup and preview' }).isVisible(), true, 'restoring a backup stays reachable');
     // The rail column reaches the bottom of a page taller than the window (it stopped at 900px in full-page views).
-    await page.goto(`${url}#/app/help`); await page.waitForSelector('#page-help');
+    await page.goto(`${url}#/app/guide`); await page.waitForSelector('#page-guide');
     const height = await page.evaluate(() => document.documentElement.scrollHeight);
-    assert.ok(height > 1200, `Trust is taller than the window (${height}px)`);
+    assert.ok(height > 1000, `Help is taller than the 900px window (${height}px)`);
     const png = await page.screenshot({ fullPage: true, clip: { x: 100, y: height - 4, width: 1, height: 1 } });
     const { inflateSync } = await import('node:zlib');
     let offset = 8, idat = [];
@@ -866,9 +882,8 @@ try {
     // AC-13: standalone shell controls are at least 44 by 44px.
     for (const width of [320, 768, 1440]) {
       await page.setViewportSize({ width, height: 900 });
-      await page.goto(`${url}#/app/help`); await page.waitForSelector('#page-help');
+      await page.goto(`${url}#/app/guide`); await page.waitForSelector('#page-guide'); // Help holds the offline and install controls
       if (await page.locator('.rail-menu').isVisible()) await page.locator('.rail-menu').click();
-      await page.locator('.install-tools > summary').click();
       const small = await page.evaluate(() => [...document.querySelectorAll('#primary-nav a, .nav-more summary, .rail-menu, .brand, .profile-menu > summary, .workspace-tools-menu summary, .install-tools > summary, .offline-control-actions .button, .offline-control-actions .text-action, .trust-footer nav a, .trust-footer nav button, .help-layout .prose p > a:only-child')]
         .filter((el) => el.getClientRects().length).map((el) => ({ name: el.textContent.trim().slice(0, 40), width: Math.round(el.getBoundingClientRect().width), height: Math.round(el.getBoundingClientRect().height) }))
         .filter((box) => box.width < 44 || box.height < 44));
@@ -877,7 +892,7 @@ try {
     await page.setViewportSize({ width: 1440, height: 900 });
     for (const width of [375, 768]) {
       await page.setViewportSize({ width, height: 900 });
-      await page.goto(`${url}#/app/help`); await page.waitForSelector('#page-help');
+      await page.goto(`${url}#/app/trust`); await page.waitForSelector('#page-trust');
       await page.locator('.rail-menu').click();
       assert.equal(await page.getByText('Other apps', { exact: true }).count(), 0);
       assert.equal(await page.locator('#primary-nav .nav-more').isVisible(), true);
@@ -890,7 +905,7 @@ try {
     await page.goto(`${url}#/`);
     await page.waitForSelector('#page-landing');
     assert.equal(await page.locator('#page-landing').textContent(), 'HashWing');
-    const paths = [['#/sandbox', 'Samples'], ['#/verify', 'Verify'], ['#/records', 'Records'], ['#/receipts', 'Receipts'], ['#/video', 'Video'], ['#/help', 'Trust']];
+    const paths = [['#/sandbox', 'Flight-log samples'], ['#/verify', 'Verify'], ['#/records', 'Verify'], ['#/receipts', 'Verify'], ['#/video', 'Video'], ['#/help', 'Trust']]; // Records and Receipts are Verify tabs now
     for (const [hash, title] of paths) {
       await page.goto(`${url}${hash}`);
       await page.waitForFunction((expected) => document.querySelector('.commandbar h1')?.textContent === expected, title);
@@ -1011,8 +1026,8 @@ try {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto(url); await page.reload();
     await page.getByRole('link', { name: 'Seal files', exact: true }).click(); // the front door's primary action
-    await page.waitForFunction(() => location.hash === '#/app/protect' && document.querySelector('.commandbar h1')?.textContent === 'Seal & send');
-    await page.locator('#protect-file').setInputFiles(ulg);
+    await page.waitForFunction(() => location.hash === '#/app/protect' && document.querySelector('.commandbar h1')?.textContent === 'Seal');
+    await useSmallFile(page); await page.locator('#protect-file').setInputFiles(ulg);
     const pad = (n) => String(n).padStart(2, '0');
     const landed = new Date(Math.floor((Date.now() - 3600e3) / 1000) * 1000);
     await page.locator('.protect-options summary').first().click();
@@ -1227,8 +1242,8 @@ try {
     // The real attack: the holder changes the log and seals it again with a fresh key.
     const changed = Buffer.from(original); changed[original.length >> 1] ^= 1;
     const changedPath = join(evidence, 'px4-sample.ulg'); writeFileSync(changedPath, changed);
-    await page.getByRole('navigation', { name: 'Primary navigation' }).getByRole('link', { name: 'Seal & send' }).click();
-    await page.locator('#protect-file').setInputFiles(changedPath);
+    await page.getByRole('navigation', { name: 'Primary navigation' }).getByRole('link', { name: 'Seal', exact: true }).click();
+    await useSmallFile(page); await page.locator('#protect-file').setInputFiles(changedPath);
     await page.getByRole('button', { name: 'Seal this file' }).click();
     await page.waitForSelector('#handover-text', { timeout: 60000 });
     const [forgedDownload] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Download sealed file' }).click()]);
@@ -1256,12 +1271,13 @@ try {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto(`${url}#/app/protect`); await page.reload(); await page.waitForSelector('#seal-what-title');
     const panel = page.locator('.seal-panel');
+    await useSmallFile(page); // Seal opens on Large files; this check is about the whole-file path
     // R17 / AC-52: the one-time-key signing line, one primary action, and the checker moved to Verify.
     assert.equal((await panel.locator('.signing-line').innerText()).replace(/\n+/g, '\n'), "Signing\nOne-time key for this file. Your client can't check who sealed it. Set up a company key on Trust.");
     assert.deepEqual(await panel.locator('.button.primary').allInnerTexts(), ['Seal this file']);
-    // Old receipts say "open #/app/protect and paste": the Verify pointer comes first on the panel, and a pasted
+    // Old receipts say "open #/app/protect and paste": the Verify pointer sits below the form, and a pasted
     // receipt message goes to Verify's receipt box, never to sealing.
-    assert.equal(await panel.locator('a').first().innerText(), 'Checking a receipt someone sent you? Go to Verify');
+    assert.equal(await panel.locator('.seal-verify-link a').innerText(), 'Checking a receipt someone sent you? Go to Verify');
     const oldReceipt = ['HashWing receipt for flight.ulg', "Sealed: 2026-05-01T10:00:00.000Z (from the sealing computer's clock, not independently verified)", `Original file: 12 bytes, SHA-256 ${'a'.repeat(64)}`, `Public key: ${'b'.repeat(64)}`, `fseal-receipt v1 count=1 head=${'c'.repeat(64)} key=${'b'.repeat(64)} sig=${'d'.repeat(128)}`, '', 'Keep this message. It is what proves the file was not changed later.', 'To check the file, open https://anirudh763.github.io/flightseal/console/#/app/protect and paste this whole message.', ''].join('\n');
     await page.evaluate((text) => { const data = new DataTransfer(); data.setData('text/plain', text); document.body.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true })); }, oldReceipt);
     await page.waitForSelector('#page-verify');
@@ -1277,7 +1293,7 @@ try {
     await page.locator('#check-text').fill('');
     await page.goto(`${url}#/app/protect`); await page.waitForSelector('#seal-what-title');
     // While a seal runs, a pasted receipt is ignored: no route change, no cancel; the seal still completes.
-    await page.locator('#protect-file').setInputFiles({ name: 'paste-busy.bin', mimeType: 'application/octet-stream', buffer: Buffer.alloc(3 * 1024 * 1024, 5) });
+    await useSmallFile(page); await page.locator('#protect-file').setInputFiles({ name: 'paste-busy.bin', mimeType: 'application/octet-stream', buffer: Buffer.alloc(3 * 1024 * 1024, 5) });
     const ignored = await page.evaluate(async (text) => {
       document.getElementById('protect-seal').click();
       for (let i = 0; i < 50 && !document.getElementById('protect-progress'); i++) await new Promise((r) => setTimeout(r, 0));
@@ -1295,7 +1311,7 @@ try {
     await page.waitForFunction(() => document.activeElement?.id === 'seal-what-title');
     assert.equal(await page.locator('#check-file').isVisible(), false);
     // An error is read with its field: focus moves there, and no alert is raised on top.
-    await page.locator('#protect-file').setInputFiles({ name: 'empty.bin', mimeType: 'application/octet-stream', buffer: Buffer.alloc(0) });
+    await useSmallFile(page); await page.locator('#protect-file').setInputFiles({ name: 'empty.bin', mimeType: 'application/octet-stream', buffer: Buffer.alloc(0) });
     await page.getByRole('button', { name: 'Seal this file' }).click();
     await page.waitForFunction(() => document.activeElement?.id === 'protect-file');
     assert.equal(await page.locator('#protect-file').getAttribute('aria-describedby'), 'protect-file-error');
@@ -1303,13 +1319,13 @@ try {
     assert.equal(await page.locator('main [role=alert]').count(), 0);
     // Files and job reference survive a visit to Trust, in both modes.
     const big = Buffer.alloc(12 * 1024 * 1024, 7);
-    await page.locator('#protect-file').setInputFiles({ name: 'flight-12.ulg', mimeType: 'application/octet-stream', buffer: big });
+    await useSmallFile(page); await page.locator('#protect-file').setInputFiles({ name: 'flight-12.ulg', mimeType: 'application/octet-stream', buffer: big });
     assert.equal(await panel.locator('.seal-file-list').innerText(), 'flight-12.ulg\n12,582,912 bytes');
     assert.equal(await panel.locator('.seal-total').innerText(), 'Total 1 file\n12,582,912 bytes');
     await page.locator('#job-ref').fill('Roof survey 12');
     await panel.getByRole('link', { name: 'Set up a company key on Trust' }).click();
-    await page.waitForSelector('#page-help');
-    await page.getByRole('navigation', { name: 'Primary navigation' }).getByRole('link', { name: 'Seal & send' }).click();
+    await page.waitForSelector('#page-trust');
+    await page.getByRole('navigation', { name: 'Primary navigation' }).getByRole('link', { name: 'Seal', exact: true }).click();
     await page.waitForSelector('#page-protect');
     assert.equal(await panel.locator('.seal-file-list').innerText(), 'flight-12.ulg\n12,582,912 bytes', 'the chosen file is still there');
     assert.equal(await page.locator('#job-ref').inputValue(), 'Roof survey 12');
@@ -1317,7 +1333,7 @@ try {
     await page.getByLabel('Large files: fingerprint only, files stay where they are').check();
     await page.locator('#manifest-files').setInputFiles([1, 2].map((n) => ({ name: `clip-${n}.mp4`, mimeType: 'video/mp4', buffer: Buffer.alloc(1000 * n, n) })));
     await route(page, 'help');
-    await page.getByRole('navigation', { name: 'Primary navigation' }).getByRole('link', { name: 'Seal & send' }).click();
+    await page.getByRole('navigation', { name: 'Primary navigation' }).getByRole('link', { name: 'Seal', exact: true }).click();
     assert.equal(await panel.locator('.seal-total').innerText(), 'Total 2 files\n3,000 bytes');
     assert.deepEqual(await panel.locator('.button.primary').allInnerTexts(), ['Seal the list']);
     await page.getByLabel('Small file: seal the whole file, up to 45 MiB').check();
@@ -1338,7 +1354,7 @@ try {
 
     // Oversize: the spec message on the field, and "Use Large files" moves the same file across, ready to seal.
     const huge = { name: 'huge.bin', mimeType: 'application/octet-stream', buffer: Buffer.alloc(45 * 1024 * 1024 + 1, 1) };
-    await page.locator('#protect-file').setInputFiles(huge);
+    await useSmallFile(page); await page.locator('#protect-file').setInputFiles(huge);
     await page.getByRole('button', { name: 'Seal this file' }).click();
     await page.waitForFunction(() => document.activeElement?.id === 'protect-file');
     assert.equal(await page.locator('#protect-file-error').innerText(), 'This file is larger than 45 MiB. Choose Large files instead.');
@@ -1355,7 +1371,7 @@ try {
     await page.getByLabel('Small file: seal the whole file, up to 45 MiB').check();
 
     // AC-53 N3: "Seal more files" before the download asks first, with Download focused and primary. Escape keeps the result.
-    await page.locator('#protect-file').setInputFiles({ name: 'n3.bin', mimeType: 'application/octet-stream', buffer: Buffer.from(`n3 ${Date.now()}`) });
+    await useSmallFile(page); await page.locator('#protect-file').setInputFiles({ name: 'n3.bin', mimeType: 'application/octet-stream', buffer: Buffer.from(`n3 ${Date.now()}`) });
     await page.getByRole('button', { name: 'Seal this file' }).click();
     await page.waitForSelector('#handover-text', { timeout: 60000 });
     await page.getByRole('button', { name: 'Seal more files' }).click();
@@ -1402,12 +1418,12 @@ try {
 
     // A confirmed file and a copied receipt are kept: Seal more files asks nothing. A paste or a trip to Verify keeps the result.
     await page.evaluate(() => { Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: () => Promise.resolve() } }); });
-    await page.locator('#protect-file').setInputFiles({ name: 'kept.bin', mimeType: 'application/octet-stream', buffer: Buffer.from(`kept ${Date.now()}`) });
+    await useSmallFile(page); await page.locator('#protect-file').setInputFiles({ name: 'kept.bin', mimeType: 'application/octet-stream', buffer: Buffer.from(`kept ${Date.now()}`) });
     await page.getByRole('button', { name: 'Seal this file' }).click();
     await page.waitForSelector('#handover-text', { timeout: 60000 });
     await page.evaluate((text) => { const data = new DataTransfer(); data.setData('text/plain', text); document.body.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true })); }, oldReceipt);
     await page.waitForFunction(() => location.hash.startsWith('#/app/verify'));
-    await page.getByRole('navigation', { name: 'Primary navigation' }).getByRole('link', { name: 'Seal & send' }).click();
+    await page.getByRole('navigation', { name: 'Primary navigation' }).getByRole('link', { name: 'Seal', exact: true }).click();
     assert.equal(await page.locator('.handoff code').first().innerText(), 'kept.bin.fseal', 'a pasted receipt routes to Verify without discarding the held result');
     await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Download sealed file' }).click()]);
     await page.getByRole('button', { name: 'Copy message' }).click();
@@ -1424,7 +1440,7 @@ try {
     assert.equal(await page.locator('.handoff .download-status:not(:empty)').count(), 0, 'confirmed: no "Download started" status left');
     await page.getByRole('button', { name: 'Seal more files' }).click(); // file confirmed, receipt copied: no question
     await page.waitForFunction(() => document.activeElement?.id === 'seal-what-title');
-    await page.locator('#protect-file').setInputFiles({ name: 'kept2.bin', mimeType: 'application/octet-stream', buffer: Buffer.from(`kept2 ${Date.now()}`) });
+    await useSmallFile(page); await page.locator('#protect-file').setInputFiles({ name: 'kept2.bin', mimeType: 'application/octet-stream', buffer: Buffer.from(`kept2 ${Date.now()}`) });
     await page.getByRole('button', { name: 'Seal this file' }).click();
     await page.waitForSelector('#handover-text', { timeout: 60000 });
     await page.getByRole('button', { name: 'Seal more files' }).click();
@@ -1436,14 +1452,14 @@ try {
 
     // M1: a copy of result A that finishes after A was discarded and C sealed must not mark C's receipt kept.
     await page.evaluate(() => { Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: () => new Promise((resolve) => { window.__releaseCopy = resolve; }) } }); });
-    await page.locator('#protect-file').setInputFiles({ name: 'copy-a.bin', mimeType: 'application/octet-stream', buffer: Buffer.from(`a ${Date.now()}`) });
+    await useSmallFile(page); await page.locator('#protect-file').setInputFiles({ name: 'copy-a.bin', mimeType: 'application/octet-stream', buffer: Buffer.from(`a ${Date.now()}`) });
     await page.getByRole('button', { name: 'Seal this file' }).click();
     await page.waitForSelector('#handover-text', { timeout: 60000 });
     await page.getByRole('button', { name: 'Copy message' }).click(); // held until __releaseCopy
     await page.getByRole('button', { name: 'Seal more files' }).click();
     await page.getByRole('button', { name: 'Discard it' }).click();
     await page.waitForFunction(() => document.activeElement?.id === 'seal-what-title');
-    await page.locator('#protect-file').setInputFiles({ name: 'copy-c.bin', mimeType: 'application/octet-stream', buffer: Buffer.from(`c ${Date.now()}`) });
+    await useSmallFile(page); await page.locator('#protect-file').setInputFiles({ name: 'copy-c.bin', mimeType: 'application/octet-stream', buffer: Buffer.from(`c ${Date.now()}`) });
     await page.getByRole('button', { name: 'Seal this file' }).click();
     await page.waitForSelector('#handover-text', { timeout: 60000 });
     await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Download sealed file' }).click()]);
@@ -1456,7 +1472,7 @@ try {
 
     // R79: confirming an old download after sealing something new leaves the new result unsaved.
     const sealOne = async (name) => {
-      await page.locator('#protect-file').setInputFiles({ name, mimeType: 'application/octet-stream', buffer: Buffer.from(`${name} ${Date.now()}`) });
+      await useSmallFile(page); await page.locator('#protect-file').setInputFiles({ name, mimeType: 'application/octet-stream', buffer: Buffer.from(`${name} ${Date.now()}`) });
       await page.getByRole('button', { name: 'Seal this file' }).click();
       await page.waitForSelector('#handover-text', { timeout: 60000 });
     };

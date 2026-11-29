@@ -13,12 +13,11 @@ import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
 import { serve } from '../../tests/web/serve.mjs';
 
-// "Local profile" sits under More tools while no profile is open (front-path change); its page links to a new profile.
+// "Local profile" is a link on Trust while no profile is open; its page links to a new profile.
 async function openLocalProfile(page, mode = 'login') {
   if (!(await page.locator('#primary-nav').isVisible())) await page.locator('.rail-menu').click();
-  const more = page.locator('#primary-nav .nav-more');
-  if (!(await more.evaluate((d) => d.open))) await more.locator('summary').click();
-  await more.getByRole('link', { name: 'Local profile', exact: true }).click();
+  await page.locator('#primary-nav').getByRole('link', { name: 'Trust', exact: true }).click();
+  await page.getByRole('link', { name: 'Open or create a local profile', exact: true }).click();
   await page.waitForSelector('#auth-email');
   if (mode === 'signup') { await page.locator('.auth-switch').getByRole('link', { name: 'Create a local profile' }).click(); await page.waitForSelector('#auth-confirm'); }
 }
@@ -52,9 +51,11 @@ async function layout(page, label, widths = [320, 390, 768, 1440]) {
   }
   await page.setViewportSize({ width: 1440, height: 900 });
 }
+// The job list lives at the bottom of Seal; the old Jobs address redirects there.
 const go = async (page, screen, query = '') => {
-  await page.evaluate(([s, q]) => { location.hash = `/app/${s}${q}`; }, [screen, query]);
-  await page.locator(`#page-${screen}`).waitFor();
+  const target = screen === 'jobs' ? 'protect' : screen;
+  await page.evaluate(([s, q]) => { location.hash = `/app/${s}${q}`; }, [target, query]);
+  await page.locator(`#page-${target}`).waitFor();
 };
 const smallFile = { name: 'flight-12.ulg', mimeType: 'application/octet-stream', buffer: Buffer.concat([Buffer.from('SMALL-FILE-MARKER-'), randomBytes(4000)]) };
 async function sealSmall(page, ref) {
@@ -99,41 +100,38 @@ try {
   page.on('console', (m) => { if (m.type() === 'error') runtimeErrors.push(m.text()); });
   await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin });
 
-  await check('nav: Seal & send, Verify, Jobs, Trust; Jobs empty state and the compact list\'s empty state', async () => {
+  await check('nav: Seal, Verify, Trust; the old Jobs address opens Seal, which shows no job list until something is sealed', async () => {
     await page.goto(`${url}#/app/jobs`);
-    await page.locator('#page-jobs').waitFor();
-    assert.equal(await page.locator('#page-jobs').innerText(), 'Jobs');
-    const rail = page.getByRole('navigation', { name: 'Primary navigation' });
-    assert.deepEqual(await rail.locator('a:visible').allTextContents(), ['Seal & send', 'Verify', 'Jobs', 'Trust']);
-    assert.equal(await rail.getByRole('link', { name: 'Jobs', exact: true }).getAttribute('aria-current'), 'page');
-    const main = await page.locator('#main').innerText();
-    for (const s of ['Saved in this browser only. Not a cloud copy.', "Kept until you remove it or clear this browser's data.", 'Nothing sealed in this browser yet.']) assert.ok(main.includes(s), s);
-    assert.equal(await page.locator('.session-strip').isVisible(), false, 'no workbench strip on Jobs');
-    assert.deepEqual(await primaries(page), [], 'Jobs is a list screen: no primary button');
-    await layout(page, 'jobs empty', [320, 1440]);
-    await page.locator('.jobs-empty').getByRole('link', { name: 'Seal files' }).click();
     await page.locator('#page-protect').waitFor();
-    assert.match(await page.locator('.jobs-recent').innerText(), /Sealed on this device[\s\S]*Nothing sealed on this device yet\.[\s\S]*All jobs/);
+    await page.waitForFunction(() => location.hash === '#/app/protect');
+    const rail = page.getByRole('navigation', { name: 'Primary navigation' });
+    assert.deepEqual(await rail.locator('a:visible').allTextContents(), ['Seal', 'Verify', 'Trust']);
+    assert.equal(await rail.getByRole('link', { name: 'Seal', exact: true }).getAttribute('aria-current'), 'page');
+    assert.equal(await page.locator('.jobs-screen').count(), 0, 'no job list before anything is sealed');
+    const main = await page.locator('#main').innerText();
+    for (const s of ['Nothing sealed', 'All jobs']) assert.ok(!main.includes(s), s);
+    assert.equal(await page.locator('.session-strip').isVisible(), false, 'no workbench strip on Seal');
+    await layout(page, 'seal before any job', [320, 1440]);
   });
 
   let exported;
-  await check('sealing a small file and a large-file set adds rows to the compact list and to Jobs', async () => {
+  await check('sealing a small file and a large-file set adds rows to the list at the bottom of Seal', async () => {
     await sealSmall(page, 'J-1042');
-    const recent = page.locator('.jobs-recent');
+    const recent = page.locator('.jobs-screen');
     await recent.getByText('flight-12.ulg.fseal').waitFor();
+    assert.equal(await recent.getByRole('heading', { name: 'Sealed on this device' }).count(), 1);
     assert.match(await recent.innerText(), /flight-12\.ulg\.fseal\s*Sealed locally/);
     assert.deepEqual(await primaries(page), ['Download'], 'one primary after sealing');
     await page.getByRole('button', { name: 'Seal more files' }).click();
     await page.locator('.confirm-box').getByRole('button', { name: 'Discard it' }).click();
     await sealLarge(page, ''); // no job reference: the 320px check below needs an empty job-ref cell
-    await recent.locator('li').nth(1).waitFor();
+    await recent.locator('tbody tr').nth(1).waitFor();
     const names = await recent.locator('.jobs-name').allInnerTexts();
     assert.equal(names.length, 2);
     assert.match(names[0], /^hashwing-\d{8}-\d{6}\.manifest\.fseal$/, 'newest first');
     assert.equal(names[1], 'flight-12.ulg.fseal');
     await layout(page, 'protect after sealing with list', [320, 1440]);
-    await recent.getByRole('link', { name: 'All jobs' }).click();
-    await page.locator('#page-jobs').waitFor();
+    assert.equal(await page.getByRole('link', { name: 'All jobs' }).count(), 0, 'the full list is already here: no "All jobs" link');
     assert.equal((await tableNames(page)).length, 2);
     assert.equal(await page.locator('.jobs-table caption').innerText(), 'Showing 1–2 of 2');
     assert.deepEqual(await page.locator('.jobs-table thead th').allInnerTexts(), ['Job ref', 'Package', 'Status', 'Sealed', 'Actions']);
@@ -211,7 +209,7 @@ try {
     await dialog.getByRole('button', { name: 'Remove', exact: true }).click();
     await page.waitForFunction(() => document.querySelectorAll('.jobs-table tbody tr').length === 1);
     await page.waitForFunction(() => [...document.querySelectorAll('[role=status]')].some((n) => n.textContent === 'Job removed'));
-    await page.waitForFunction(() => document.activeElement?.id === 'page-jobs' || document.activeElement?.id?.startsWith('job-resume-'));
+    await page.waitForFunction(() => document.activeElement?.id === 'sealed-title' || document.activeElement?.id?.startsWith('job-resume-'));
   });
 
   await check('search as you type, 25 per page, page and search in the URL, Back and Forward, no match and Clear search', async () => {
@@ -226,7 +224,7 @@ try {
       tx.objectStore('jobs').put({ ...base, id: 'bad-3', jobRef: '', name: 'x'.repeat(5_000_000) });
       await new Promise((ok) => { tx.oncomplete = ok; }); db.close();
     });
-    await page.reload(); await page.locator('#page-jobs').waitFor();
+    await page.reload(); await page.locator('#page-protect').waitFor();
     await page.locator('.jobs-table caption').waitFor();
     assert.equal(await page.locator('.jobs-table caption').innerText(), 'Showing 1–25 of 61');
     assert.equal(await page.locator('#jobs-status-filter').count() + await page.getByRole('button', { name: /^Details/ }).count(), 0, 'flag off: no status filter, no row detail');
@@ -234,7 +232,7 @@ try {
     assert.equal((await tableNames(page)).length, 25);
     await page.getByRole('button', { name: 'Next' }).click();
     await page.waitForFunction(() => document.querySelector('.jobs-table caption')?.textContent === 'Showing 26–50 of 61');
-    assert.equal(new URL(page.url()).hash, '#/app/jobs?page=2');
+    assert.equal(new URL(page.url()).hash, '#/app/protect?page=2');
     await page.waitForFunction(() => document.activeElement?.tagName === 'CAPTION', null, { timeout: 3000 });
     assert.ok(!(await page.locator('[role=status]').allInnerTexts()).includes('Showing 26–50 of 61'), 'a page change is read once, from the focused caption');
     await page.getByRole('button', { name: 'Next' }).click();
@@ -252,13 +250,13 @@ try {
     await page.goBack(); await page.waitForFunction(() => document.querySelector('.jobs-table caption')?.textContent === 'Showing 51–61 of 61');
     await search.pressSequentially('s-05');
     await page.waitForFunction(() => document.querySelector('.jobs-table caption')?.textContent === '10 jobs match');
-    assert.equal(new URL(page.url()).hash, '#/app/jobs?q=s-05');
+    assert.equal(new URL(page.url()).hash, '#/app/protect?q=s-05');
     assert.equal(await page.evaluate(() => document.activeElement?.id), 'jobs-search', 'typing keeps focus in the field');
     await page.waitForFunction(() => [...document.querySelectorAll('[role=status]')].some((n) => n.textContent === '10 jobs match'));
     await page.goBack(); // one step leaves the whole search
     await page.waitForFunction(() => document.querySelector('.jobs-table caption')?.textContent === 'Showing 51–61 of 61');
     await page.goto(`${url}#/app/jobs?page=9`); // out of range: settles on the last page, replacing the URL
-    await page.waitForFunction(() => location.hash === '#/app/jobs?page=3');
+    await page.waitForFunction(() => location.hash === '#/app/protect?page=3');
     assert.equal(await page.locator('.jobs-table caption').innerText(), 'Showing 51–61 of 61');
     await page.goto(`${url}#/app/jobs?q=manifest`);
     await page.waitForFunction(() => document.querySelector('.jobs-table caption')?.textContent === '1 job matches');
@@ -281,6 +279,8 @@ try {
       await page.locator('#manifest-seal-progress').waitFor();
       await go(page, 'jobs');
       const resume = page.getByRole('button', { name: /^Resume / }).first();
+      // The list now shares Seal's page, so wait out the one render between the progress bar and the running flag.
+      await page.waitForFunction(() => document.querySelector('[id^="job-resume-"]')?.disabled === true, null, { timeout: 3000 }).catch(() => {});
       assert.equal(await resume.isDisabled(), true);
       assert.equal(await page.locator('#jobs-resume-blocked').innerText(), 'Finish or cancel the seal in progress first.');
       await go(page, 'protect');
@@ -288,6 +288,7 @@ try {
       await page.locator('.seal-progress').getByRole('button', { name: 'Cancel' }).click();
       await page.getByText('Sealing cancelled. Your files are still chosen.').first().waitFor();
       await go(page, 'jobs');
+      await page.waitForFunction(() => document.querySelector('[id^="job-resume-"]')?.disabled === false, null, { timeout: 3000 }).catch(() => {});
       assert.equal(await page.getByRole('button', { name: /^Resume / }).first().isDisabled(), false);
       assert.equal(await page.locator('#jobs-resume-blocked').count(), 0);
     } finally { rmSync(dir, { recursive: true, force: true }); }
@@ -301,7 +302,7 @@ try {
     await page.getByRole('button', { name: 'Create profile' }).click();
     await page.waitForFunction(() => document.querySelector('.profile-menu > summary')?.textContent.includes('jobs-'));
     await go(page, 'jobs');
-    await page.getByText('Nothing sealed in this browser yet.').waitFor();
+    await page.waitForSelector('#seal-what-title'); assert.equal(await page.locator('.jobs-screen').count(), 0, 'the new profile has no Sealed on this device list');
     await sealSmall(page, 'P-1');
     await page.getByRole('button', { name: 'Copy message' }).click();
     await page.getByRole('button', { name: 'Download sealed file' }).click();
@@ -395,10 +396,10 @@ try {
     await ctx.addInitScript(() => { Object.defineProperty(window, 'indexedDB', { value: undefined, configurable: true }); });
     const p = await ctx.newPage();
     p.on('pageerror', (e) => runtimeErrors.push(`memory: ${e}`));
-    await p.goto(`${url}#/app/jobs`); await p.locator('#page-jobs').waitFor();
+    await p.goto(`${url}#/app/jobs`); await p.locator('#page-protect').waitFor();
     await p.getByText("This browser isn't keeping jobs (private window or storage blocked). Jobs you seal now will be gone when you close it.").waitFor();
     await sealSmall(p, 'M-1');
-    await p.locator('.jobs-recent').getByText('flight-12.ulg.fseal').waitFor();
+    await p.locator('.jobs-screen').getByText('flight-12.ulg.fseal').waitFor();
     await layout(p, 'jobs memory', [320]);
     await ctx.close();
   });
@@ -406,10 +407,10 @@ try {
     const full = await browser.newContext({ serviceWorkers: 'block', viewport: { width: 1440, height: 900 } });
     const p = await full.newPage();
     p.on('pageerror', (e) => runtimeErrors.push(`full: ${e}`));
-    await p.goto(`${url}#/app/jobs`); await p.locator('#page-jobs').waitFor();
+    await p.goto(`${url}#/app/jobs`); await p.locator('#page-protect').waitFor();
     await seed(p, 1000);
     await sealSmall(p, 'F-1');
-    await p.getByText("This browser's job list is full (1,000 jobs). Remove old jobs on Jobs to keep new ones.").waitFor();
+    await p.getByText("This browser's job list is full (1,000 jobs). Remove old jobs under Sealed on this device to keep new ones.").waitFor();
     await full.close();
     const broken = await browser.newContext({ serviceWorkers: 'block', viewport: { width: 1440, height: 900 } });
     await broken.addInitScript(() => { const put = IDBObjectStore.prototype.put; IDBObjectStore.prototype.put = function (...a) { if (this.name === 'jobs') throw new DOMException('refused', 'DataError'); return put.apply(this, a); }; });
@@ -417,7 +418,7 @@ try {
     b.on('pageerror', (e) => runtimeErrors.push(`broken: ${e}`));
     await b.goto(`${url}#/app/protect`); await b.locator('#page-protect').waitFor();
     await sealSmall(b, 'E-1');
-    await b.getByText("Couldn't add this to Jobs. The sealed file and receipt message above are not affected.").waitFor();
+    await b.getByText("Couldn't add this to Sealed on this device. The sealed file and receipt message above are not affected.").waitFor();
     assert.equal(await b.locator('#handover-text').isVisible(), true);
     await broken.close();
   });

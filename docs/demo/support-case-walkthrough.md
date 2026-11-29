@@ -17,7 +17,7 @@ window) as the recipient.
 
 ## Sequence (about 90 seconds)
 
-1. **Seal (sender, 30 s).** Choose **Large files: fingerprint only**. Select `flight.tlog` and
+1. **Seal (sender, 30 s).** Seal opens on **Large files: fingerprint only**. Select `flight.tlog` and
    `inspection-note.txt` from `docs/trial/hw-trial-001/operator/`. Enter case ID `HW-TRIAL-001` and tick
    **Inspection support case**. Enter a software build such as `PX4 v1.15.2 (synthetic)` and an observed behavior
    such as `Unexpected landing during a roof pass`. Set **Flight export** to `1. flight.tlog` and **Operator note**

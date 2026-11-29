@@ -6,7 +6,7 @@ sentences reworded where they pointed at other parts of the old README.
 
 ## Using it
 - [Overview](overview.md): the problem, names, status and receipt custody.
-- [Operator guide](operator-guide.md): Seal & send, the attack demo, the browser console, install and the CLI quick start.
+- [Operator guide](operator-guide.md): Seal, the attack demo, the browser console, install and the CLI quick start.
 - [Console routes and the local serving process](routes.md), and [private server workspaces](SERVER_WORKSPACES.md).
 - [Runbook](RUNBOOK.md).
 

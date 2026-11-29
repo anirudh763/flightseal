@@ -171,3 +171,18 @@ menu in the command bar (close, back up, saved view). This revises AC-61's "one 
 `#/login` and `#/signup` routes stay for old links.
 **Rejected:** pre-trusting the sample's key so the demo reads Verified (it would teach trusting a key that arrived with
 the files); running the sample from bundled code instead of the real check; removing local profiles outright.
+
+### 25. Three sidebar items; pages appear where their content is
+A first-time visitor saw eleven sidebar items, five of which showed only "nothing here yet" and a link to another
+item (Jobs, Records, Receipts, Video, and System's "unavailable on this host"). The sidebar is now Seal, Verify and
+Trust, plus one collapsed Flight-log tools group (Flight-log samples, Inspect MAVLink, Benchmarks). Records and
+Receipts are tabs of a checked flight-log result on Verify (`#/app/verify?tab=records`). The job list sits at the
+bottom of Seal as "Sealed on this device" and appears once something is sealed. Video opens from a record in a
+result. System stays on the local server's `/settings` only. Trust moved to `#/app/trust`; offline, install, "Trust
+and limits" and Limits moved to one Help page (`#/app/guide`) linked once from the footer. Seal opens on files, case
+details and the proof ZIP, with Small file as an option below. The old addresses (`#/app/help`, `#/app/jobs`,
+`#/app/records`, `#/app/receipts`, `#/app/system`) redirect, and saved views keep their stored names.
+`newweb/tests/nav-rules.mjs` checks these rules from a fresh browser for every sidebar item. This revises AC-04,
+AC-60, AC-61 and AC-66 and decision 24's "Local profile under More tools": Local profile is now a link on Trust.
+**Rejected:** hiding empty items with CSS (they would still be routes with nothing on them); deleting Video, System or
+Samples (each still has a use, so each was relocated).
