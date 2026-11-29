@@ -195,6 +195,7 @@ try {
     assert.equal(await page.locator('.install-tools').count(), 0, 'no offline disclosure on Verify');
     await page.locator('footer').getByRole('link', { name: 'Help', exact: true }).click();
     await page.waitForFunction(() => location.hash === '#/app/guide' && document.querySelector('.commandbar h1')?.textContent === 'Help');
+    await page.waitForFunction(() => document.activeElement?.id === 'page-guide'); // route focus lands first, then the test moves it
     await page.getByRole('button', { name: 'Prepare offline', exact: true }).focus();
     assert.equal(await page.getByRole('button', { name: 'Prepare offline', exact: true }).evaluate((el) => el === document.activeElement), true);
     await page.setViewportSize({ width: 375, height: 667 });

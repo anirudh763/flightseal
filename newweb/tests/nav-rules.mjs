@@ -102,6 +102,23 @@ await check('the footer Help link opens the one Help page with offline and insta
 });
 await ctx1.close();
 
+// Views outside the sidebar have the same wording rules: Help, the result tabs and the local-profile pages.
+for (const hash of ['#/app/guide', '#/app/verify?sample=intact&tab=records', '#/app/verify?sample=intact&tab=receipts', '#/app/verify?sample=support-case', '#/login', '#/signup']) {
+  const [context, page] = await fresh();
+  await page.goto(`${url}${hash}`); await settle(page);
+  if (hash.includes('sample=')) await page.waitForFunction(() => document.querySelector('#result-heading, .support-status, .record-list, #receipt-heading'), null, { timeout: 60000 });
+  const banned = await page.evaluate((src) => document.body.innerText.split('\n').filter((line) => new RegExp(src, 'i').test(line)), BANNED.source);
+  await check(`${hash}: no host, health, server-storage or sign-in wording`, () => assert.deepEqual(banned, []));
+  await context.close();
+}
+
+// Video is not in the sidebar; it opens from a record of a checked flight log.
+const [ctx2, page2] = await fresh();
+await page2.goto(`${url}#/app/verify?sample=intact&tab=records`); await settle(page2);
+await page2.locator('.detail-actions').getByRole('button', { name: 'Video', exact: true }).click(); await settle(page2);
+await check('Video opens from a record of a checked flight log', async () => assert.equal(await page2.locator('.commandbar h1').textContent(), 'Video'));
+await ctx2.close();
+
 // Moved pages redirect, so old links and saved views keep working.
 for (const [from, to] of [['#/app/help', '#/app/trust'], ['#/app/jobs', '#/app/protect'], ['#/app/records', '#/app/verify'], ['#/app/receipts', '#/app/verify'], ['#/app/system', '#/app/verify']]) {
   const [context, page] = await fresh();

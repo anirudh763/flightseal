@@ -41,8 +41,8 @@ flowchart LR
 1. The operator adds files on Seal, fills in the case details and downloads a proof ZIP; nothing is uploaded.
 2. The proof ZIP and the originals travel by the operator's own channel; HashWing does not carry them.
 3. The reviewer chooses the proof ZIP on Verify and adds the originals; hashing runs in their browser.
-4. Case completeness says which expected files arrived, File integrity says which match their fingerprints, and
-   Signer trust says whether the signing key is one the reviewer confirmed through a channel they already know.
+4. Case completeness says which expected files arrived, File integrity which match their fingerprints, and Signer
+   trust whether the reviewer confirmed the signing key through a channel they already know.
 
 ## Try it
 
@@ -53,18 +53,17 @@ node tests/web/serve.mjs 4173 /flightseal
 ```
 
 Open `http://127.0.0.1:4173/flightseal/console/` and press **Try a sample**. The synthetic support case
-[HW-TRIAL-001](docs/trial/hw-trial-001/README.md) is checked against the files a reviewer received: it reads Files
-differ, with one of three expected files delivered and matching, one copy changed, and the signer not yet trusted.
-The [90-second walkthrough](docs/demo/support-case-walkthrough.md) seals the same case by hand and explains each
-result. CLI steps are in the [operator guide](handbook/operator-guide.md#quick-start).
+[HW-TRIAL-001](docs/trial/hw-trial-001/README.md) reads Files differ: one of three expected files delivered and
+matching, one copy changed, and the signer not yet trusted.
+The [90-second walkthrough](docs/demo/support-case-walkthrough.md) explains each result. CLI steps are in the [operator guide](handbook/operator-guide.md#quick-start).
 
 ## Evidence
 
-- [363,732 records/s](docs/bench/2026-11-28-linux-ci-80ab5ff/summary.md) sealed, made durable every 1,000 records
-  (median of 5 runs on a GitHub Linux runner; speed, not durability proof).
-- [93 ms](docs/bench/2026-11-28-linux-ci-80ab5ff/summary.md) to verify a 64,542-record flight from PX4, an
-  open-source drone autopilot, with its receipts and trusted key.
-- [25 forced kills](tests/test_fseal.cpp) (`kill -9`) in the middle of writing, with no acknowledged record lost.
+- [363,732 records/s](docs/bench/2026-11-28-linux-ci-80ab5ff/summary.md) sealed on a GitHub Linux runner (speed, not
+  a durability proof).
+- [93 ms](docs/bench/2026-11-28-linux-ci-80ab5ff/summary.md) to verify a recorded PX4 flight, with its receipts and
+  trusted key (PX4 is an open-source drone autopilot).
+- [25 forced kills](tests/test_fseal.cpp) in the middle of writing, with no acknowledged record lost.
 
 ## Design decisions
 
@@ -90,15 +89,13 @@ More are in [DECISIONS.md](handbook/DECISIONS.md).
 ## What I would build next and what I would measure first
 
 Next, I would run the [HW-TRIAL-001 handoff trial](docs/trial/hw-trial-001/README.md) with real operators and
-reviewers, then add receipts that name their log, so a receipt cannot be presented for a different file. First I
-would measure whether a reviewer, without coaching, identifies all three file states and asks for the right exact
-copy, and how long each side takes compared with their current handoff.
+reviewers, then make receipts name their log. First I would measure whether an uncoached reviewer identifies all
+three file states and asks for the right copy, and how long each side takes compared with their current handoff.
 
 ## How this was built
 
 Built by Anirudh Yadav Boosa with AI assistance (Claude) for design review and code. Guides, tests, benchmarks and
-the security review are in the [handbook](handbook/README.md); see also [SECURITY.md](SECURITY.md) and
-[CHANGELOG.md](CHANGELOG.md).
+the security review are in the [handbook](handbook/README.md).
 
 ## License
 

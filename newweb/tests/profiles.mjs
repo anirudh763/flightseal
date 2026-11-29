@@ -96,7 +96,7 @@ try {
     assert.equal(await page.locator('#page-landing').innerText(), 'HashWing');
     assert.equal(await page.locator('.front-door-value').innerText(), 'Seal files on this device and let your client check them.');
     assert.deepEqual(await main.getByRole('link').evaluateAll((links) => links.map((a) => [a.textContent, a.getAttribute('href')])),
-      [['Seal files', '#/app/protect'], ['Verify files', '#/app/verify'], ['Try a sample', '#/app/verify?sample=support-case'], ['How checking works', '#/app/guide']]);
+      [['Seal files', '#/app/protect'], ['Verify files', '#/app/verify'], ['Try a sample', '#/app/verify?sample=support-case']]); // Help is linked once, from the footer
     assert.equal(await main.locator('.button.primary').count(), 1, 'one primary action');
     assert.equal(await page.locator('ol, [aria-roledescription=carousel], .preview-stage').count(), 0, 'no numbered steps or preview carousel');
     assert.equal(await page.getByRole('link', { name: 'Pricing' }).count(), 0);

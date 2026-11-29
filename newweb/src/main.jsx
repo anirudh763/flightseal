@@ -1489,13 +1489,13 @@ function App() {
   }, [activeSession?.userId, route.kind]);
 
   const finishAuthentication = async (profile, requestedRoute, importGuest, submittedEpoch) => {
-    if (submittedEpoch !== authEpochRef.current) return { error: 'This sign-in was canceled because the local session changed. Try again.' };
+    if (submittedEpoch !== authEpochRef.current) return { error: 'Opening the profile was canceled because the local session changed. Try again.' };
     if (hasUnsavedWork) return { error: 'This tab has work that is not saved yet. Download it first, then open the profile.' };
     const guestContext = activeSession?.kind === 'guest' && importGuest && currentSample
       ? { screen: storedScreen(workspaceScreenRef.current), sample: currentSample, record: selectedRecord } : null;
     try {
       if (guestContext) await saveWorkspaceContext(profile.id, guestContext, { isCurrent: () => submittedEpoch === authEpochRef.current });
-      if (submittedEpoch !== authEpochRef.current) return { error: 'This sign-in was canceled because the local session changed. Try again.' };
+      if (submittedEpoch !== authEpochRef.current) return { error: 'Opening the profile was canceled because the local session changed. Try again.' };
       setLocalSession({ kind: 'account', userId: profile.id });
     } catch (cause) { return { error: cause?.message || 'Could not start the local profile session.' }; }
     clearSensitiveWorkspace();
