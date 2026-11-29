@@ -974,6 +974,16 @@ try {
     await restorePage.getByRole('button', { name: 'Open profile' }).click();
     await restorePage.waitForFunction(() => document.querySelector('.profile-menu > summary')?.textContent.includes('backup-'));
     assert.match(restorePage.url(), /sample=intact/, 'saved included-sample view is restored without copying source files');
+    // The open profile's menu (moved here from the no-profile checks): it fits a 390px viewport, keeps its note, and
+    // Escape closes it with focus back on its summary.
+    const openMenu = restorePage.locator('.profile-menu');
+    await openMenu.locator('summary').click();
+    const panelBox = await restorePage.locator('.profile-menu-panel').boundingBox();
+    assert.ok(panelBox.y >= 0 && panelBox.y + panelBox.height <= 844 && panelBox.x >= 0 && panelBox.x + panelBox.width <= 390, `profile panel fits 390px: ${JSON.stringify(panelBox)}`);
+    assert.match(await restorePage.locator('.profile-menu-panel').innerText(), /Profiles live in this browser\. They are not company accounts\./);
+    await restorePage.keyboard.press('Escape');
+    assert.equal(await openMenu.getAttribute('open'), null, 'Escape closes the profile menu');
+    assert.equal(await openMenu.locator('summary').evaluate((el) => el === document.activeElement), true, 'focus returns to the menu summary');
     await restorePage.locator('.profile-menu > summary').click();
     await restorePage.getByRole('button', { name: 'Close profile' }).click();
     await restorePage.waitForSelector('#page-landing'); // closing the profile lands on the front door, which has no profile link

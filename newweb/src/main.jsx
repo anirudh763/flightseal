@@ -1794,7 +1794,17 @@ function App() {
 
   const checkInputs = <>
           <label className="field-label" htmlFor="check-file">Proof bundle or sealed file <span>(.zip, .fseal)</span></label>
-          <input id="check-file" type="file" accept=".zip,.fseal,application/zip,application/octet-stream" aria-invalid={fieldError('check-file') ? 'true' : undefined} aria-describedby={fieldError('check-file') ? 'check-file-error' : undefined} onChange={(e) => void pickProofInput(e.target.files?.[0] || null)} />
+          <input id="check-file" type="file" accept=".zip,.fseal,application/zip,application/octet-stream" aria-invalid={fieldError('check-file') ? 'true' : undefined} aria-describedby={fieldError('check-file') ? 'check-file-error' : undefined} onChange={(e) => {
+            const file = e.target.files?.[0] || null;
+            const leavingSample = caseSampleActive;
+            void pickProofInput(file).then(() => {
+              if (!leavingSample) return;
+              // The user's own file replaces the sample: drop it from the address, and give the input (remounted outside
+              // "Files in this sample") the file it was given, so the form shows what is loaded.
+              setHashRoute(routeHash('verify'));
+              requestAnimationFrame(() => { const input = document.getElementById('check-file'); if (input && file && !input.files?.length) { const list = new DataTransfer(); list.items.add(file); input.files = list.files; } });
+            });
+          }} />
           {fieldError('check-file') && <p id="check-file-error" className="field-hint field-error">{fieldError('check-file')}</p>}
           <div hidden={proofInput?.log === checkFile}><label className="field-label" htmlFor="check-text">Receipt message</label>
           <textarea id="check-text" className="mono-input" rows={6} value={checkText} spellCheck="false" aria-invalid={fieldError('check-text') ? 'true' : undefined} aria-describedby={`check-text-hint${fieldError('check-text') ? ' check-text-error' : ''}`} onChange={(e) => { invalidateCheck(); setCheckText(e.target.value); setProtectResult(null); setRestored(null); setError(''); setCheckError(null); }} />
