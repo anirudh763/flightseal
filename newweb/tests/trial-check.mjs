@@ -287,6 +287,41 @@ try {
     await keyboardAndAxe(reviewer, caseZip, [FLIGHT, REVIEWER_NOTE], 'case result');
   });
 
+  // The "Try a sample" case is HW-TRIAL-001's discrepancy run, so the uncoached trial link hides every way to it.
+  const TAB = process.platform === 'darwin' && BROWSER === 'webkit' ? 'Alt+Tab' : 'Tab';
+  const sampleReachable = async (page) => {
+    const visible = await page.getByText('Try a sample', { exact: false }).filter({ visible: true }).count();
+    const reached = [];
+    await page.locator('body').focus().catch(() => {});
+    for (let i = 0; i < 80; i++) {
+      await page.keyboard.press(TAB);
+      const el = await page.evaluate(() => { const a = document.activeElement; return a ? `${a.textContent?.trim().slice(0, 40)}|${a.getAttribute('href') || ''}` : ''; });
+      if (/Try a sample|sample=support-case/.test(el)) reached.push(el);
+    }
+    return { visible, reached };
+  };
+  await check('trial link: no sample control on Verify or Home is visible or reachable by keyboard, and the sample URL loads nothing', async () => {
+    const page = await fresh();
+    await page.goto(`${url}#/app/verify?trial=hw-trial-001`);
+    await page.locator('#check-file').waitFor();
+    assert.deepEqual(await sampleReachable(page), { visible: 0, reached: [] }, 'Verify via the trial link');
+    await page.goto(url); // Home, same tab: the trial setting holds for the tab
+    await page.waitForSelector('main');
+    assert.deepEqual(await sampleReachable(page), { visible: 0, reached: [] }, 'Home in the trial tab');
+    await page.goto(`${url}#/app/verify?sample=support-case`);
+    await page.locator('#check-file').waitFor();
+    await page.waitForTimeout(3000);
+    assert.equal(await page.locator('.manifest-outcome').count(), 0, 'the sample case does not load in the trial tab');
+  });
+  await check('without the trial link, Try a sample still loads the sample case', async () => {
+    const page = await fresh();
+    await page.goto(`${url}#/app/verify`);
+    await page.locator('#check-file').waitFor();
+    assert.ok((await sampleReachable(page)).reached.length > 0, 'Try a sample is reachable by keyboard');
+    await page.getByRole('link', { name: 'Try a sample' }).click();
+    await page.waitForSelector('.manifest-outcome .support-status', { timeout: 60000 });
+  });
+
   await check('no runtime errors', async () => { assert.deepEqual(runtimeErrors, []); });
 } finally {
   for (const context of contexts) await context.close().catch(() => {});
