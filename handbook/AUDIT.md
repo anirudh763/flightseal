@@ -20,7 +20,7 @@ repository.
 | Flows | Try a sample; reload; Back/Forward; Seal 2 files to a proof ZIP; verify that ZIP with one changed original | all complete with no errors (details in F-05, F-06) |
 | Edge inputs | empty, non-ZIP, 70 MB zero-filled `.zip`, random `.fseal`, 0-byte file sealed, 101 files, a 48,000,000-byte file in Small file mode | each gets a specific message or a disabled action; none crashed |
 | Old links and hashes | 10 old root-page and console URLs | each opens a console page (`#%%%` opens Page not found); two lose what they pointed at (F-11) |
-| Offline | reload offline before and after Help → Prepare offline | fails before, works after (F-07) |
+| Offline | offline reload at 0, 1, 3 and 6 s after the first load, with no Prepare step; and after Help → Prepare offline | fails at 0 and 1 s; at 3 s the console reloads but the sample does not load; at 6 s the service worker controls the page and the console and sample both work (F-07) |
 | 320 px, dark, reduced motion | Home, Seal, Verify, Trust, sample | no overflow, 0 animated elements; the page stays light in dark mode (F-13) |
 | Deployment | `curl` of 18 paths on Vercel, headers on Vercel and GitHub Pages | see [Deployment](#deployment) |
 
@@ -39,7 +39,7 @@ without a clear reason; **Low** = friction or wording; **Info** = recorded behav
 | F-04 | Medium | The local-profile pages break the owner copy rule: taglines as `<h1>` ("Return to your saved view.", "Keep your workspace context."), "All HashWing tools stay free.", and an Email + Password form for a profile that never leaves the browser. Its "Read local handling and trust limits" link goes to `#/app/help`, which now redirects to **Trust**, while those limits moved to **Help** (`#/app/guide`). | `#/login`, `#/signup` text captures; source `newweb/src/main.jsx:2134`; redirect map `newweb/src/routes.mjs:4`. |
 | F-05 | Medium | A changed copy of a sealed file reads "1 missing · 1 not in the list" instead of "1 differs" when the proof ZIP was sealed with file names off (the default). The reviewer is told a file is missing when it was delivered but changed. | Own-flow run: sealed `notes.txt` + `capture.bin` as AUDIT-1, verified with an edited `notes.txt`: "File integrity 1 match · 0 differ · 1 missing · 1 not in the list". The Seal page does say names help ("Include file names under More options"). |
 | F-06 | Low | The sample result shows "Selected: manifest.fseal" (an internal name) under the heading, empty bordered rows above Files differ, and a "Try a sample" link under the sample it already shows. | `shots/390-light-_app_verify_sample_support_case.png` (audit run); text capture. |
-| F-07 | Medium | Offline works only after the user presses Help → Prepare offline. On a first visit the service worker registers but an offline reload fails with `ERR_INTERNET_DISCONNECTED`; nothing on Seal or Verify mentions this. | Offline run: reload failed before Prepare; after Prepare ("Offline verifier and included sample are ready on this device") the offline reload and the sample both worked. |
+| F-07 | Medium | Offline readiness is invisible where people work. The service worker precaches on its own within a few seconds of the first visit (no Prepare step is needed), but until it finishes an offline reload fails with `ERR_INTERNET_DISCONNECTED`, and Seal and Verify show no ready or not-ready state; only Help shows it. | Timed offline runs: reload failed at 0 and 1 s; at 3 s the console loaded but the sample did not; at 6 s (`navigator.serviceWorker.controller` set) both worked. Help → Prepare offline also reports "ready". An earlier run that went offline immediately had wrongly suggested Prepare was required. |
 | F-08 | Low | `#/app/system` (an old link) redirects to Verify but first fires `/healthz`, `/readyz`, `/api/system`, `/metrics` at the site root, which do not exist on a static host. | 4 aborted requests in each of the 4 `#/app/system` loads; source `newweb/src/product-pages.jsx:14`. |
 | F-09 | Low | The not-found page's only action is "Return to samples", which opens Flight-log samples, not Home. | `#/nope`, `#%%%`; `newweb/src/main.jsx:1957`. |
 | F-10 | Low | Home's title is "HashWing · HashWing"; sidebar links carry `?record=0` into every Seal, Verify and Trust URL. | Route matrix titles; nav `href`s `#/app/protect?record=0`, `#/app/verify?record=0`, `#/app/trust?record=0`. `newweb/src/main.jsx:96`, `:528`. |
@@ -49,6 +49,7 @@ without a clear reason; **Low** = friction or wording; **Info** = recorded behav
 | F-14 | Low | A 0-byte file seals with no note ("Sealed · 1 file · 0 bytes"). | Edge run with `empty.txt`. |
 | F-16 | Low | In Small file mode an over-cap file is accepted and Seal stays enabled; the 45 MiB limit is reported only after pressing Seal. | Edge run with a 48,000,000-byte file. |
 | F-17 | Info | Reloading Seal clears chosen files and the Case ID with no prompt; the prompt exists only once a bundle is sealed and not downloaded. | Mid-flow run. |
+| F-18 | Low | Nothing calls `navigator.storage.persist()`, so a browser can evict the offline cache, trusted keys, Sealed on this device and the outbox; Safari can clear script-written storage after a period without use ([storage for the web](https://web.dev/articles/storage-for-the-web)). | `grep -rn storage.persist newweb/src docs` finds nothing. |
 | F-15 | Info | Vercel serves `access-control-allow-origin: *` on every file and plain-text 404 pages; hash routes make deep path URLs (`/flightseal/console/verify`) 404 by design. | `curl` results under Deployment. |
 
 Nothing was found for: console errors, axe violations, horizontal overflow at 390 or 1440 (or 320), keyboard traps,
@@ -89,7 +90,7 @@ council was run by hand. Each says what got in the way; the ranked list follows.
   think it had not loaded."
 - **Marco, daily expert (1440 px).** "My links all carry `?record=0`. When a client sends back an edited file, the
   result says 'missing' unless I remembered to tick file names under More options, so I now tick it every time.
-  Offline only works if I go to Help first, which I found by accident."
+  I lost signal on site seconds after opening it and the reload failed; nothing on Verify told me it wasn't ready yet."
 - **Sam, keyboard only.** "Tab order is short and every stop has a ring; the skip link works and the sample result
   takes focus. The profile page sent me to Trust when it said 'limits'. I did not get a screen-reader pass here, and
   axe passing does not tell me how the result reads aloud."
@@ -101,7 +102,7 @@ council was run by hand. Each says what got in the way; the ranked list follows.
 | C-1 | Choose what you are sealing before the Seal button, not after. | Priya, Marco | F-03 |
 | C-2 | Say "differs" for a changed copy; make file names the default in a proof ZIP, or say clearly why a delivered file reads as missing. | Marco, Priya | F-05 |
 | C-3 | One live address with the full security headers, checked after every deploy. | Lee | F-01, F-02 |
-| C-4 | Make offline readiness visible where people work, not only on Help. | Marco | F-07 |
+| C-4 | Show offline readiness (preparing, then ready) on Seal and Verify during the first precache, not only on Help. | Marco | F-07 |
 | C-5 | Links go where their words say (profile "limits", not-found, old links). | Sam, Priya | F-04, F-09, F-11 |
 | C-6 | Plain result header for the sample: no internal file names, no redundant sample link, no empty rows. | Priya | F-06 |
 | C-7 | Clean URLs and titles; no requests to servers that do not exist. | Marco, Lee | F-08, F-10 |
@@ -130,7 +131,8 @@ council was run by hand. Each says what got in the way; the ranked list follows.
 | Reload with files chosen, before sealing | No prompt; chosen files and Case ID are cleared (F-17). |
 | Back with a sealed, undownloaded bundle | No prompt (an in-app hash change); Forward returns to Seal with Download proof bundle still offered. |
 | Reload with a sealed, undownloaded bundle | Browser "Leave site?" (`beforeunload`) prompt; after dismissing, the job stays in Sealed on this device. |
-| Offline first visit | Reload fails (F-07). |
+| Offline within 1 s of the first visit | Reload fails; no warning (F-07). |
+| Offline 6 s after the first visit, no Prepare step | Console and sample work. |
 | Offline after Prepare offline | Console and sample work. |
 | 320 px, dark, reduced motion | No overflow; 0 animated elements; light colours kept (F-13). |
 | Keyboard only | No traps, rings on every stop, skip link works. |
@@ -144,12 +146,22 @@ format, the C++ core or `docs/verifier.js` verdicts (AD-1). Non-goals: dark them
 
 | Order | Change | Maps to | Test that must fail first |
 | --- | --- | --- | --- |
-| 1 | Add `tests/web/smoke_live.mjs` (not a local gate): asset names match `docs/console/index.html`, Wasm MIME, CSP header, Try a sample at 390 and 1440 with no console errors. | AD-9, C-3 | Run against the Pages URL: the CSP-header check fails today. |
-| 2 | Owner choice: on 2026-11-18 the owner chose to stay on `anirudh763.github.io/flightseal`; since then #74 added Vercel and the README links it. Pages cannot send custom headers, so either make Vercel canonical (turn Pages off or point it at Vercel) or accept the weaker Pages headers in writing. Update AGENTS.md and the readiness page to match. Add `Permissions-Policy` to `vercel.json`. | AD-7, C-3 | Smoke test (1) against Pages. |
+| 1 | Add `tests/web/smoke_live.mjs` (not a local gate; base URL from an env var): asset names match `docs/console/index.html`, Wasm MIME, CSP header, Try a sample at 390 and 1440 with no console errors, and the console and sample load offline once the service worker controls the page. | AD-9, C-3 | Run against the Pages URL: the CSP-header check fails today. |
+| 2 | CI step that rebuilds the console and diffs it against `docs/console`; the weak-key refusal in `tools/fseal_py.py`. | AD-5, AD-7, C-3 | The diff step fails on a hand-edited bundle; a pytest weak-key vector fails today. |
 | 3 | Move "What are you sealing?" above the files list on Seal. | AD-8, C-1 | Browser test: the radio group precedes the Seal button in DOM and Tab order. |
 | 4 | Changed-copy wording: when names are off, say "1 file doesn't match any sealed fingerprint" rather than "missing", or default names on for proof ZIPs (owner choice; names are signed and visible to the reviewer). | AD-4, AD-8, C-2 | `support-case`/manifest unit test with one edited original. |
-| 5 | Offline status line on Seal and Verify ("Not ready offline · Prepare") linking to Help. | AD-6, C-4 | Browser test: first visit shows "not ready"; after Prepare shows "ready". |
+| 5 | Offline readiness indicator on Seal and Verify: "Preparing offline use…" while the first precache runs, then "Ready offline", from the same state Help already shows. | AD-6, AD-9, C-4 | Browser test: on a fresh profile the indicator reads "preparing" before the service worker controls the page and "ready" after. |
 | 6 | Link and route fixes: profile "limits" link to `#/app/guide`; not-found action to Home; map `px4-intact` to `px4`; drop `?record=0` from nav; do not mount the System page's fetches before the redirect. | AD-7, C-5, C-7 | `tests/web/redirect.test.mjs` and `newweb/tests/nav-rules.mjs` cases for each URL. |
 | 7 | Copy pass: profile page headings and checklist, "Seal & send" to "Seal", sample header without the internal name and duplicate sample link, title "HashWing" on Home, a note for 0-byte files, and the Small file size check when the file is chosen, not after Seal. | AD-6, AD-8, C-1, C-6, C-8 | `tests/web/copy.test.mjs` strings; a browser test that a 46 MiB file shows the limit before Seal. |
 | 8 | Human VoiceOver pass of seal, verify, errors and downloads; record setup and observations. | AD-8, C-9 | Not automatable; owner task. |
-| 9 | Close the spine's open items: a CI step that rebuilds the console and diffs `docs/console`; the weak-key refusal in `tools/fseal_py.py`; align `customHttp.yml` with `vercel.json` if Amplify stays. | AD-5, AD-7, C-3 | CI diff step fails on a hand-edited bundle; a pytest weak-key vector fails today. |
+
+**Owner-only (agents may not change repository or Pages settings).** F-01 and C-3 need the owner to pick a canonical
+host. On 2026-11-18 the owner chose to stay on `anirudh763.github.io/flightseal`; #74 later added Vercel, and the
+README links to it. GitHub Pages cannot send custom headers. The exact options:
+(a) disable Pages: repository Settings → Pages → Build and deployment → Source: "None", or
+`gh api -X DELETE repos/anirudh763/flightseal/pages`, and keep Vercel canonical;
+(b) keep a github.io address but serve it through a host that sets headers, such as Vercel or Amplify with
+`customHttp.yml`;
+(c) keep Pages as it is and record in writing that its copy can be framed and has only the `<meta>` CSP.
+With (a) or (b), also add `Permissions-Policy` to `vercel.json` to match `customHttp.yml`, and update AGENTS.md and
+[architecture and readiness](architecture-readiness.md).

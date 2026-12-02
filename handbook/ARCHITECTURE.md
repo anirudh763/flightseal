@@ -22,13 +22,14 @@ its decisions are cited here as `aws:AD-n` and are not renumbered.
 
 ## Paradigm
 
-**Local-first functional core.** One C++17/OpenSSL engine (`src/`) owns the file format, the hash chain, receipts
-and every verdict. It runs natively as the `fseal` CLI and, compiled to WebAssembly (`wasm/bridge.cpp`), inside a
+**Local-first functional core.** One C++17/OpenSSL engine (`src/`) defines the file format, the hash chain and
+receipts, and gives the flight-log verdicts. Proof ZIPs and sealed file lists are checked by a JavaScript path
+instead (see AD-1). The engine runs natively as the `fseal` CLI and, compiled to WebAssembly (`wasm/bridge.cpp`), inside a
 disposable browser worker. Every other part is a shell around that core: the React console (`newweb/`, built into
 `docs/console/`), the static root redirect (`docs/`), the optional HTTP adapter (`tools/http_server.py`) and the
 optional receipt registry (`registry/`, `infra/`). Independent readers (`tools/fseal_py.py`, `docs/verifier.js`)
-exist to disagree with the core, never to replace it. Files are hashed where they are; servers only ever see what a
-receipt commits to.
+exist to disagree with the core. Files are hashed where they are. In the public build no server sees evidence; the
+optional HTTP adapter receives saved files only when someone runs it and saves to it (AD-2).
 
 ## Boundaries, data flow and trust
 
@@ -39,7 +40,7 @@ flowchart LR
     subgraph Browser["Browser tab, CSP connect-src 'self'"]
       UI["React console<br/>newweb/src -> docs/console"]
       W["Wasm worker<br/>wasm/bridge.cpp + docs/wasm"]
-      JS["Independent JS reader<br/>docs/verifier.js"]
+      JS["JS readers<br/>docs/verifier.js, docs/manifest.mjs"]
       LS[("localStorage / IndexedDB / OPFS<br/>trusted keys, jobs, outbox, temp output")]
     end
     F[("Original files, .fseal, proof ZIP, receipts")]
@@ -61,23 +62,25 @@ flowchart LR
   CLI --> F
   UI -->|download| F
   F -->|operator's own channel| Witness
-  UI -.->|saved results, same origin, flag| H
+  UI -.->|saved results and source files, same origin| H
   UI -.->|receipt v1 commitment only, flag| R
 ```
 
 | Boundary | Crosses it | Never crosses it |
 | --- | --- | --- |
-| Native core to Wasm | the same C++ source through C exports (`wasm/bridge.cpp:70`, `fseal_verify` at `wasm/bridge.cpp:94`) | a second implementation of signing or chain checks in JS |
+| Native core to Wasm | the same C++ source through C exports (`wasm/bridge.cpp:70`, `fseal_verify` at `wasm/bridge.cpp:94`) | nothing else; but the proof-ZIP check is a separate JS chain scan with WebCrypto Ed25519 (`docs/manifest.mjs:84`), not this bridge |
 | Console to worker | file handles and size-capped jobs (`docs/wasm/client.mjs:6`-`9`, worker at `docs/wasm/client.mjs:17`, hashing worker at `docs/wasm/client.mjs:73`) | work on the main thread past those caps |
 | Browser to static host | GET of code and samples; CSP `connect-src 'self'` (`vercel.json:23`) | file bytes, keys, verdicts, analytics |
-| Browser to HTTP adapter (optional) | explicitly saved results, exact-Origin checked (`tools/persistence.py:499`) | private keys, reconnect uploads |
+| Browser to HTTP adapter (optional, not in the public build) | explicitly saved results and their source files, up to 32 MiB each (`newweb/src/main.jsx:1802`, upload at `newweb/src/server-workspace.js:79`), exact-Origin checked (`tools/persistence.py:499`) | private keys, reconnect uploads |
 | Browser to registry (optional, build flag) | receipt v1 line plus ID token (`registry/registry/app.py:1`, stored item at `registry/registry/app.py:361`) | logs, files, names, manifests, GPS |
 | Storage | trusted keys in `localStorage` (`newweb/src/trusted-keys.mjs:174`), outbox in IndexedDB (`newweb/src/outbox.mjs:217`), large output in OPFS | anything server-side in the public build |
 
 **Data flow.** Seal: files are read in the worker, hashed, written as FLTSEAL1 records or a signed manifest, and
 downloaded as a `.fseal` or a `hashwing-proof-v2` ZIP (`newweb/src/support-case.mjs:6`). Hand-over: the operator
-sends the ZIP, the originals and the receipt by their own channel. Verify: the reviewer's browser runs the native
-check in the worker, cross-checks it with the JS reader, then applies the reviewer's own trust list.
+sends the ZIP, the originals and the receipt by their own channel. Verify, flight log: the reviewer's browser runs the
+native check in the worker and cross-checks it with the JS reader. Verify, proof ZIP or sealed list: the browser hashes
+the originals in the hashing worker and checks the list's chain and signature in JS (`newweb/src/main.jsx:2909`,
+`docs/manifest.mjs:84`), with no native call. Both then apply the reviewer's own trust list.
 
 **Trust boundaries.** (1) The device that holds a file is trusted only for that file's bytes, not for its history.
 (2) A key that arrives with the files is data, not identity; only a key the reviewer confirmed is trusted.
@@ -86,29 +89,37 @@ commitments, never judges of a verdict (`aws:AD-14`).
 
 ## Invariants
 
-### AD-1 — One engine owns format and verdicts [ADOPTED]
-- **Binds:** `src/`, `wasm/`, `newweb/`, `docs/verifier.js`, `tools/fseal_py.py`
+### AD-1 — One format, changed in every reader together [ADOPTED]
+- **Binds:** `src/`, `wasm/`, `newweb/`, `docs/verifier.js`, `docs/manifest.mjs`, `tools/fseal_py.py`
 - **Prevents:** a browser, CLI or Python path reaching a different verdict for the same bytes.
 - **Rule:** FLTSEAL1 (`src/fseal.h:34`-`36`) and receipt v1 (`"fseal-receipt v1"`, `src/fseal.cpp:281`) change only
-  through the C++ core and all three readers together. The console calls the Wasm build of the core
-  (`newweb/src/main.jsx:7`); the JS reader is a cross-check, and any disagreement it checks is an error, never a
+  through the C++ core and every reader together (C++, Python, `docs/verifier.js`, `docs/manifest.mjs`). For flight
+  logs the console calls the Wasm build of the core (`newweb/src/main.jsx:7`); the JS reader is a cross-check, and any disagreement it checks is an error, never a
   choice of the nicer answer (`newweb/src/main.jsx:669`, `newweb/src/main.jsx:680`; the verdict comparison runs only
-  when the engine checked signatures). UI-only work never touches the format,
+  when the engine checked signatures). Proof ZIPs and sealed lists are verified only by `docs/manifest.mjs`
+  (`newweb/src/main.jsx:2909`); whether they also need a native cross-check is an open item. UI-only work never touches the format,
   the core or `docs/verifier.js` verdicts.
 
-### AD-2 — Evidence bytes never leave the device [ADOPTED]
-- **Binds:** console, workers, static hosting, every server
+### AD-2 — Evidence bytes never leave the device unless the user saves to their own server [ADOPTED]
+- **Binds:** console, workers, static hosting, the registry; the HTTP adapter under the carve-out below
 - **Prevents:** a convenience feature that uploads files, keys or names, and a host that could see them.
 - **Rule:** hashing and checking run in the user's browser or CLI. On Vercel the console ships with CSP
   `connect-src 'self'` (`vercel.json:23`); the HTTP adapter sets its own, narrower header
   (`tools/http_server.py:43`), and the console's `<meta>` CSP is the floor on every host; the cloud-sync provider stays unconfigured unless built with its env
   (`newweb/src/main.jsx:41`); the registry UI exists only when built with an HTTPS `VITE_REGISTRY_URL`
   (`newweb/vite.config.js:12`, `newweb/vite.config.js:19`). No telemetry carries keys, payloads or paths.
+  **Carve-out:** the optional HTTP adapter (`tools/http_server.py`, self-hosted, off in the public build) does receive
+  evidence bytes when the user saves: the console registers `source.fseal` and receipts as artifacts
+  (`newweb/src/main.jsx:1802`) and uploads each, up to 32 MiB, to `/api/artifacts` (`newweb/src/server-workspace.js:79`).
+  Any new upload path needs the same explicit save and must stay off the public build.
 
 ### AD-3 — A receipt exists only for bytes on disk [ADOPTED]
 - **Binds:** `fseal append`, Wasm sealing, any future live sealer
 - **Prevents:** a signed receipt covering records a crash then loses.
 - **Rule:** sign only after `Writer::sync()` returns (`src/fseal.cpp:261`, ordering at `src/main.cpp:100`-`103`).
+  This makes the bytes durable for the native CLI only. Wasm sealing runs on MEMFS, where fsync is not durable
+  (`wasm/README.md:48`); there the guarantee is only that the receipt covers bytes the worker wrote, and the user's
+  download is the durable copy.
   Recovery trims only a torn final record and reports anything else as evidence (`src/fseal.h:56`-`58`).
 
 ### AD-4 — Verdicts are strict and only ever lowered [ADOPTED]
@@ -124,11 +135,12 @@ commitments, never judges of a verdict (`aws:AD-14`).
 - **Binds:** Verify, Trust, proof bundles, samples
 - **Prevents:** "Verified" from a key the sender chose.
 - **Rule:** trust comes only from the reviewer's own pins, which need an explicit confirmation
-  (`newweb/src/trusted-keys.mjs:133`, lookup at `newweb/src/trusted-keys.mjs:174`). Samples are never pre-trusted.
+  (enforced at `newweb/src/trusted-keys.mjs:140` and `newweb/src/trusted-keys.mjs:154`, lookup at
+  `newweb/src/trusted-keys.mjs:174`). Samples are never pre-trusted.
   Weak Ed25519 keys are refused before any signature check (`src/fseal.cpp:340`, `docs/verifier.js:399`,
   `registry/registry/ed25519.py:88`); `tools/fseal_py.py` does not yet do this (open item below).
 
-### AD-6 — Every browser job is bounded and disposable [ADOPTED]
+### AD-6 — Engine jobs are bounded; every browser job is disposable [ADOPTED]
 - **Binds:** `docs/wasm/client.mjs`, workers, OPFS output
 - **Prevents:** a large or hostile file freezing the tab or leaving stale output.
 - **Rule:** each engine operation (verify, seal, import) has a byte cap (`docs/wasm/client.mjs:6`-`9`), runs in a
@@ -157,7 +169,8 @@ commitments, never judges of a verdict (`aws:AD-14`).
 - **Prevents:** a broken deploy, a missing asset or a header regression that local gates cannot see.
 - **Rule:** a live smoke test (modelled on mavframe's `tests/web/smoke_live.mjs`) opens the console at 390 and
   1440 px, runs Try a sample, checks hashed-asset and Wasm MIME types, the CSP header and that the served asset
-  names match `docs/console/index.html`. It is not a local gate; it runs against a URL.
+  names match `docs/console/index.html`, and that after the service worker takes control the console and the sample
+  load offline. It is not a local gate; it runs against a URL.
 
 ## Conventions
 
@@ -175,6 +188,11 @@ commitments, never judges of a verdict (`aws:AD-14`).
   Pick one canonical host before the next public link is shared ([audit F-01](AUDIT.md)).
 - **AD-7 is a convention, not a check.** No CI step rebuilds the console and diffs it against `docs/console`.
 - **The Python reader lacks the weak-key refusal** that AD-5 names for the other verifiers.
+- **Native cross-check for proof-ZIP and sealed-list verification.** These verdicts come only from `docs/manifest.mjs`;
+  decide whether the Wasm core should confirm them as it does for flight logs.
+- **Browser storage can be evicted.** Nothing calls `navigator.storage.persist()`, so a browser such as Safari can
+  clear the offline cache, trusted keys and the outbox after a period without use
+  ([storage for the web](https://web.dev/articles/storage-for-the-web)).
 
 ## Deferred
 
