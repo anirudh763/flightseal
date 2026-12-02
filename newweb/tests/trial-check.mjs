@@ -40,13 +40,16 @@ const ROWS = ['Case completeness', 'File integrity', 'Signer trust', 'Time sourc
 const label = (l) => (l === 'Completeness' ? 'Case completeness' : l);
 
 let browser;
+let inAxe = false; // true during axe and the screenshot
 const contexts = [];
 async function fresh() { // a fresh browser profile per role: nothing (keys, trusted list, drafts) is shared
   const context = await browser.newContext({ acceptDownloads: true, viewport: { width: 1440, height: 900 } });
   contexts.push(context);
   const page = await context.newPage();
   page.on('pageerror', (error) => runtimeErrors.push(String(error)));
-  page.on('console', (message) => { if (message.type() === 'error' && !/Failed to load resource/.test(message.text())) runtimeErrors.push(message.text()); });
+  // WebKit reports the harness's own injected <style> (axe, Playwright's screenshot caret style) as a CSP refusal;
+  // only that message, only during axe and the screenshot, is ignored.
+  page.on('console', (message) => { if (message.type() === 'error' && !/Failed to load resource/.test(message.text()) && !(inAxe && /Refused to apply a stylesheet/.test(message.text()))) runtimeErrors.push(message.text()); });
   return page;
 }
 async function openSeal(page) {
@@ -137,10 +140,14 @@ async function axeAndFit(page, label) {
   await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
   const d = await page.evaluate(() => ({ doc: document.documentElement.scrollWidth, client: document.documentElement.clientWidth }));
   assert.ok(d.doc <= d.client + 1, `${label}px horizontal scroll: ${JSON.stringify(d)}`);
+  inAxe = true;
   await page.evaluate(AXE);
   const results = await page.evaluate(() => window.axe.run(document, { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'] } }));
+
   assert.equal(results.violations.length, 0, `${label}px: ${results.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join('; ')}`).join(' | ')}`);
   await page.screenshot({ path: join(EVIDENCE, `${label.replace(/\W+/g, '-')}.png`), fullPage: true });
+  await page.evaluate(() => new Promise((done) => setTimeout(done, 50)));
+  inAxe = false;
 }
 
 try {
