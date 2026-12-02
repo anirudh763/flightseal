@@ -124,6 +124,12 @@ await check('Small file: an over-limit file is refused when chosen, before Seal'
   await page.setInputFiles('#protect-file', file('big.bin', 45 * 1024 * 1024 + 1));
   assert.match(await page.locator('#protect-file-error').innerText(), /larger than 45 MiB/);
   assert.equal(await page.locator('#protect-seal').isDisabled(), true);
+  // Shown on choice, not on Seal, so focus does not move: this one message announces itself.
+  assert.equal(await page.locator('#protect-file-error').getAttribute('role'), 'alert');
+  // Choosing a smaller file clears the message and enables Seal again.
+  await page.setInputFiles('#protect-file', file('small.bin', 1024));
+  assert.equal(await page.locator('#protect-file-error').count(), 0);
+  assert.equal(await page.locator('#protect-seal').isDisabled(), false);
   await context.close();
 });
 await check('Seal: an empty file is named as empty before sealing', async () => {

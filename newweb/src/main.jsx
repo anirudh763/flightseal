@@ -1988,7 +1988,7 @@ function App() {
           {protectMode === 'embedded' && !protectSealed && !resumedJob && <>
             <label className="field-label" htmlFor="protect-file">File <span>(up to {RAW_MAX_BYTES / 1024 / 1024} MiB)</span></label>
             <input id="protect-file" type="file" aria-invalid={protectError ? 'true' : undefined} aria-describedby={protectError ? 'protect-file-error' : undefined} onChange={(e) => { const chosen = e.target.files?.[0] || null; invalidateCheck(); setProtectFile(chosen); setProtectLanding(''); setProtectSealed(null); setProtectResult(null); setRestored(null); setCopyStatus(''); setError(''); setProtectError(chosen && chosen.size > RAW_MAX_BYTES ? TOO_LARGE_FOR_SMALL : ''); }} />
-            {protectError && <p id="protect-file-error" className="field-hint receipt-error">{protectError}</p>}
+            {protectError && <p id="protect-file-error" className="field-hint receipt-error" role={protectError === TOO_LARGE_FOR_SMALL ? 'alert' : undefined}>{protectError}</p>}
             {protectError === TOO_LARGE_FOR_SMALL && protectFile && <div className="actions-row"><button type="button" className="button secondary" onClick={() => { setCarryToLarge({ file: protectFile }); setProtectFile(null); setProtectError(''); setProtectMode('manifest'); }}>Use Large files</button></div>}
             {protectFile && <><ul className="manifest-file-list seal-file-list" aria-label="Selected files"><li><div className="manifest-file-row"><span className="manifest-file-name">{protectFile.name}</span><span className="mono-values">{exactBytes(protectFile.size)}</span></div></li></ul><FileTotals rows={[protectFile]} /></>}
             {sealCommon}

@@ -180,9 +180,19 @@ The same four personas re-walked a local build of this branch (390 and 1440 px),
   copy, then "Ready offline"; both link to Help. Nav links no longer carry `?record=0`. Without file names, a changed
   copy now reads "1 missing or changed" rather than "1 missing". File names are still not on by default; that is the
   owner's choice.
-- **Sam (C-5).** The profile limits link opens Help, not-found offers "Go to Home", and `#/app/px4-intact` lands on
+- **Sam (C-5).** The profile limits link opens Help, not-found offers "Go to Home", and old `?sample=px4-intact` links land on
   the PX4 sample. Keyboard order and the skip link still work at 320 px with reduced motion. The VoiceOver pass
   (C-9) is still an owner task.
 - **Lee (C-3, C-7).** `#/app/system` redirects without its four requests. CI now fails if `docs/console` differs
   from a fresh build. `tests/web/smoke_live.mjs` covers a deploy: Vercel passes 5 of 5; Pages fails only the CSP-header
   check until the owner chooses a host.
+
+Where the shipped fix differs from the plan rows above:
+- Row 3: the choice sits above the Seal button, not above the files list. Owner decision 25 puts Small file below
+  the files.
+- Row 4: the wording is "N missing or changed", not "doesn't match any sealed fingerprint". File names are still
+  not on by default.
+- Row 5: the waiting state reads "Not ready offline yet", not "Preparing offline use…". It is shown from the same
+  state Help uses, which cannot tell "preparing" from "blocked".
+- Row 7: the wording checks live in `newweb/tests/usable.mjs`, not a new `tests/web/copy.test.mjs`.
+- F-11: old `#/help` links still open Trust; not fixed here.
