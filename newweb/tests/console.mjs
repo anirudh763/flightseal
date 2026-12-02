@@ -918,12 +918,13 @@ try {
     assert.equal(await page.locator('#not-found-title').textContent(), 'Page not found');
     await page.goto(`${url}#/404-test/details`);
     await page.waitForFunction(() => document.querySelector('#not-found-title')?.textContent === 'Page not found');
-    await page.getByRole('button', { name: 'Return to samples' }).click();
-    await page.waitForFunction(() => location.hash.startsWith('#/app/sandbox') && document.activeElement?.id === 'page-sandbox');
+    // Audit F-09: the not-found action opens Home (it used to open Flight-log samples).
+    await page.getByRole('button', { name: 'Go to Home' }).click();
+    await page.waitForFunction(() => ['', '#/'].includes(location.hash) && document.querySelector('h1')?.textContent === 'HashWing');
     await page.evaluate(() => history.back());
     await page.waitForFunction(() => location.hash === '#/404-test/details' && document.querySelector('#page-not-found'));
     await page.evaluate(() => history.forward());
-    await page.waitForFunction(() => location.hash.startsWith('#/app/sandbox') && document.querySelector('#page-sandbox'));
+    await page.waitForFunction(() => ['', '#/'].includes(location.hash) && document.querySelector('h1')?.textContent === 'HashWing');
   });
 
   await check('PDF export is a valid downloadable integrity report', async () => {
@@ -1354,9 +1355,10 @@ try {
 
     // Oversize: the spec message on the field, and "Use Large files" moves the same file across, ready to seal.
     const huge = { name: 'huge.bin', mimeType: 'application/octet-stream', buffer: Buffer.alloc(45 * 1024 * 1024 + 1, 1) };
+    // Audit F-16: the limit is reported when the file is chosen, and Seal stays disabled (it used to need a click).
     await useSmallFile(page); await page.locator('#protect-file').setInputFiles(huge);
-    await page.getByRole('button', { name: 'Seal this file' }).click();
-    await page.waitForFunction(() => document.activeElement?.id === 'protect-file');
+    assert.equal(await page.getByRole('button', { name: 'Seal this file' }).isDisabled(), true);
+    assert.equal(await page.locator('#protect-file').getAttribute('aria-describedby'), 'protect-file-error');
     assert.equal(await page.locator('#protect-file-error').innerText(), 'This file is larger than 45 MiB. Choose Large files instead.');
     assert.deepEqual(await panel.locator('.button.primary').allInnerTexts(), ['Seal this file']);
     assert.equal(await page.getByRole('button', { name: 'Use Large files' }).getAttribute('class'), 'button secondary');

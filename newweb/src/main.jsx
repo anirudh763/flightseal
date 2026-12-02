@@ -401,6 +401,12 @@ function App() {
   const [pendingResume, setPendingResume] = useState(null); // { job, go }: waiting on the one question about an unsaved result
   const resumeFocusRef = useRef('');
   const protectDone = !!resumedJob || (protectMode === 'embedded' ? !!protectSealed : manifestSealed);
+  // Chosen before the Seal button, below the files and case details (audit C-1; decision 25 keeps Small file below).
+  const modeChoice = <fieldset className="mode-choice">
+    <legend>What are you sealing?</legend>
+    <label><input type="radio" name="protect-mode" value="manifest" checked={protectMode === 'manifest'} disabled={!!busy} onChange={() => setProtectMode('manifest')} />Large files: fingerprint only, files stay where they are</label>
+    <label><input type="radio" name="protect-mode" value="embedded" checked={protectMode === 'embedded'} onChange={() => setProtectMode('embedded')} />Small file: seal the whole file, up to 45 MiB</label>
+  </fieldset>;
   const [manifestRunning, setManifestRunning] = useState(false); // Large files is reading or sealing
   const sealRunning = protectStep > 0 || manifestRunning; // a seal in progress: Resume would hide it and then its result
   const resumeJob = (job) => {
@@ -525,7 +531,7 @@ function App() {
   }, [route.kind]);
 
   useEffect(() => {
-    document.title = `${pageTitle} · HashWing`;
+    document.title = pageTitle === 'HashWing' ? 'HashWing' : `${pageTitle} · HashWing`;
     if (focusedRouteRef.current !== null && focusedRouteRef.current !== route.route) {
       requestAnimationFrame(() => document.getElementById(`page-${screen}`)?.focus());
     }
@@ -961,7 +967,7 @@ function App() {
     const extension = file.name.toLowerCase().split('.').pop();
     if (forSeal && !['tsv', 'txt', 'csv', 'json', 'tlog'].includes(extension)) { setError('Choose a timestamped TSV/TXT, CSV, JSON or MAVLink Tlog source to seal.'); return; }
     if (!['fseal', 'ulg', 'tsv', 'txt', 'csv', 'json', 'tlog'].includes(extension)) {
-      setError('Unsupported source format. Choose a .fseal log, a PX4 .ulg capture, a timestamped TSV/TXT file, or CSV, JSON or MAVLink .tlog telemetry. To seal any other file, use Seal & send.');
+      setError('Unsupported source format. Choose a .fseal log, a PX4 .ulg capture, a timestamped TSV/TXT file, or CSV, JSON or MAVLink .tlog telemetry. To seal any other file, use Seal.');
       return;
     }
     setCsvDraft(null);
@@ -1013,7 +1019,7 @@ function App() {
       return;
     }
     if (extension !== 'ulg') {
-      setError('Unsupported source format. Choose a .fseal log, a PX4 .ulg capture, a timestamped TSV/TXT file, or CSV, JSON or MAVLink .tlog telemetry. To seal any other file, use Seal & send.');
+      setError('Unsupported source format. Choose a .fseal log, a PX4 .ulg capture, a timestamped TSV/TXT file, or CSV, JSON or MAVLink .tlog telemetry. To seal any other file, use Seal.');
       return;
     }
     await importUlog(file);
@@ -1299,6 +1305,7 @@ function App() {
       const proof = await openProofBundle(file);
       if (revision !== proofPickRevision.current) return;
       pickCheckFile(proof.log, true);
+      proof.bundleName = file.name; // the session strip names the ZIP the user chose, not the list inside it
       setProofInput(proof);
       setCheckText(proof.text);
       return proof;
@@ -1898,7 +1905,7 @@ function App() {
 
   // AC-66: the session strip and source actions belong to Verify and the More tools pages only.
   const hideWorkbenchStrip = canonicalPage ? canonicalPage !== 'workbench' || screen === 'protect' : !WORKBENCH_SCREENS.has(screen);
-  const navLink = ([key, label, Icon]) => <a key={key} href={workspaceHref(key, { sample: currentSample, record: selectedRecord })} aria-current={(productMode ? canonicalPage : screen) === key ? 'page' : undefined} onClick={(e) => { if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return; e.preventDefault(); navigate(key); }}><Icon size={16} strokeWidth={1.8} aria-hidden="true" />{productMode && key === 'sandbox' ? 'Upload and seal' : label}</a>;
+  const navLink = ([key, label, Icon]) => <a key={key} href={workspaceHref(key, { sample: currentSample })} aria-current={(productMode ? canonicalPage : screen) === key ? 'page' : undefined} onClick={(e) => { if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return; e.preventDefault(); navigate(key); }}><Icon size={16} strokeWidth={1.8} aria-hidden="true" />{productMode && key === 'sandbox' ? 'Upload and seal' : label}</a>;
   return <div className={`app-shell${canonicalPage ? ` canonical-page canonical-${canonicalPage}` : ''}`}>
     <a className="skip-link" href="#main" onClick={(event) => { event.preventDefault(); document.getElementById('main')?.focus(); }}>Skip to content</a>
     <aside className="workbench-rail" aria-label="HashWing">
@@ -1918,8 +1925,9 @@ function App() {
         {!canonicalPage && screen !== 'settings' && activeSession?.kind === 'account' && profileControls}
       </div>
     </header>
+    {!productMode && (screen === 'protect' || screen === 'verify') && <p className="offline-state" role="status"><a href="#/app/guide">{offlineReady ? 'Ready offline' : 'Not ready offline yet'}</a></p>}
     <section hidden={hideWorkbenchStrip || (screen === 'verify' && !checkFile && !result && !hasImportedOutput)} className="session-strip" aria-label="Current session">
-      {screen === 'verify' ? checkFile && <span id="session-file-name" className="session-name" title={checkFile.name}>Selected: {checkFile.name}</span> // Verify has its own file field: no source prompt here
+      {screen === 'verify' ? checkFile && <span id="session-file-name" className="session-name" title={proofInput?.bundleName || checkFile.name}>Selected: {proofInput?.bundleName || checkFile.name}</span> // Verify has its own file field: no source prompt here
         : <span id="session-file-name" className="session-name" title={selectedFileName || 'Choose a source or sealed log'}>{selectedFileName ? `Selected: ${selectedFileName}` : 'Choose a source or sealed log'}</span>}
       {result && <span className="session-result-name">Checked: {result.label}</span>}
       {result && <button type="button" className="hash-copy" title={`Copy full chain head ${result.native.head}`} onClick={async () => { try { await navigator.clipboard.writeText(result.native.head); setOperationStatus('Chain head copied.'); } catch { setError('Clipboard access is unavailable. Select the full hash in the report.'); } }}><span>Copy hash</span><code>{`${result.native.head.slice(0, 10)}…${result.native.head.slice(-8)}`}</code></button>}
@@ -1952,9 +1960,9 @@ function App() {
       </section>}
       {screen === 'settings' && <section aria-label="Workspace settings"><server-workspace view="settings" /><details className="report-details"><summary>Browser profiles and encrypted backups</summary>{profileControls}</details><details className="report-details trusted-companies-details"><summary>Trusted companies <ChevronDown size={17} aria-hidden="true" /></summary><TrustedCompanies /></details><SystemPage /></section>}
       {canonicalPage === 'workbench' && <server-workspace view="workbench" />}
-      {screen === 'system' && <SystemPage />}
+      {screen === 'system' && productMode && <SystemPage />}
       {screen === 'benchmarks' && <BenchmarkPage />}
-      {screen === 'not-found' && <section className="screen"><section className="panel empty-state" aria-labelledby="not-found-title"><h2 id="not-found-title">Page not found</h2><p>The address does not match a HashWing page.</p><button className="button primary" type="button" onClick={() => navigate('sandbox')}>Return to samples</button></section></section>}
+      {screen === 'not-found' && <section className="screen"><section className="panel empty-state" aria-labelledby="not-found-title"><h2 id="not-found-title">Page not found</h2><p>The address does not match a HashWing page.</p><button className="button primary" type="button" onClick={() => setHashRoute('#/')}>Go to Home</button></section></section>}
 
       {/* Always mounted (hidden elsewhere), so the chosen files, a running seal and an unsaved result survive a visit to Trust. */}
       <section className="screen protect-screen" aria-label="Seal and send" hidden={screen !== 'protect'}>
@@ -1979,7 +1987,7 @@ function App() {
             onSealMore={() => { setResumedJob(null); setCopyStatus(''); sealStartFocusRef.current = true; }} />}
           {protectMode === 'embedded' && !protectSealed && !resumedJob && <>
             <label className="field-label" htmlFor="protect-file">File <span>(up to {RAW_MAX_BYTES / 1024 / 1024} MiB)</span></label>
-            <input id="protect-file" type="file" aria-invalid={protectError ? 'true' : undefined} aria-describedby={protectError ? 'protect-file-error' : undefined} onChange={(e) => { invalidateCheck(); setProtectFile(e.target.files?.[0] || null); setProtectLanding(''); setProtectSealed(null); setProtectResult(null); setRestored(null); setCopyStatus(''); setError(''); setProtectError(''); }} />
+            <input id="protect-file" type="file" aria-invalid={protectError ? 'true' : undefined} aria-describedby={protectError ? 'protect-file-error' : undefined} onChange={(e) => { const chosen = e.target.files?.[0] || null; invalidateCheck(); setProtectFile(chosen); setProtectLanding(''); setProtectSealed(null); setProtectResult(null); setRestored(null); setCopyStatus(''); setError(''); setProtectError(chosen && chosen.size > RAW_MAX_BYTES ? TOO_LARGE_FOR_SMALL : ''); }} />
             {protectError && <p id="protect-file-error" className="field-hint receipt-error">{protectError}</p>}
             {protectError === TOO_LARGE_FOR_SMALL && protectFile && <div className="actions-row"><button type="button" className="button secondary" onClick={() => { setCarryToLarge({ file: protectFile }); setProtectFile(null); setProtectError(''); setProtectMode('manifest'); }}>Use Large files</button></div>}
             {protectFile && <><ul className="manifest-file-list seal-file-list" aria-label="Selected files"><li><div className="manifest-file-row"><span className="manifest-file-name">{protectFile.name}</span><span className="mono-values">{exactBytes(protectFile.size)}</span></div></li></ul><FileTotals rows={[protectFile]} /></>}
@@ -1989,7 +1997,8 @@ function App() {
               <input id="protect-landing" type="datetime-local" step="1" value={protectLanding} disabled={!!busy} aria-describedby="protect-landing-hint" onChange={(e) => setProtectLanding(e.target.value)} />
               <p id="protect-landing-hint" className="field-hint">Added to the receipt message as an unsigned line. HashWing doesn't check it.</p>
             </div></details>
-            <button id="protect-seal" className="button primary" type="button" disabled={!protectFile || !!busy} onClick={runProtectSeal}>Seal this file</button>
+            {modeChoice}
+            <button id="protect-seal" className="button primary" type="button" disabled={!protectFile || !!busy || protectError === TOO_LARGE_FOR_SMALL} onClick={runProtectSeal}>Seal this file</button>
             {protectStep > 0 && <div className="seal-progress"><label htmlFor="protect-progress">Step {protectStep} of 4 · {PROTECT_STEPS[protectStep - 1]}</label><progress id="protect-progress" max="4" value={protectStep} aria-valuetext={`Step ${protectStep} of 4: ${PROTECT_STEPS[protectStep - 1]}`} /><button className="button secondary" type="button" onClick={cancelProtectSeal}>Cancel</button></div>}
           </>}
           {protectMode === 'embedded' && protectSealed && !resumedJob && <Handoff headingRef={handoffRef} headingId="handoff-title" ask={!!pendingResume && protectMode === 'embedded'} onKeep={() => setPendingResume(null)}
@@ -2002,13 +2011,8 @@ function App() {
             details={<>{protectSealed.savedKey && <SenderFingerprint fingerprint={protectSealed.fingerprint} />}<details className="report-details handoff-about"><summary>What is this? <ChevronDown size={17} aria-hidden="true" /></summary><div className="manifest-options-body prose"><p>{protectSealed.savedKey ? 'Signed with the key loaded under Trust. Anyone holding that private key can sign other files, so keep its backup private.' : 'The signing key was made for this file only and was discarded, never stored or exported, so no further receipt can be made with it.'} Anyone can seal a different file with another key; that is why the receipt you send now is what counts later. Sealing shows the file has not changed since now; it cannot show what happened before you sealed it.</p></div></details></>}
             shareNote={__REGISTRY_URL__ ? <RegistryShareNote /> : null}
             onSealMore={sealMoreProtect} />}
-          <ManifestSeal hidden={protectMode !== 'manifest' || !!resumedJob} output={manifestOutput} jobScope={localScope} newJobId={newJobId} onJob={(row, scope) => { setResumedJob(null); setPendingResume(null); addJob(row, scope); }} ask={!!pendingResume && protectMode === 'manifest'} onKeep={() => setPendingResume(null)} onRunning={setManifestRunning} setOutput={setManifestOutput} carry={carryToLarge} common={sealCommon} jobRef={jobRef} signingKey={signingKey} pilotLine={pilotLine} onActiveChange={setManifestSealActive} onUnsaved={setManifestUnsaved} onSealed={__REGISTRY_URL__ ? registrySealed : undefined} onDone={setManifestSealed} onSealMore={() => { setJobRef(''); afterSealMore(); }} shareNote={__REGISTRY_URL__ ? <RegistryShareNote /> : null} />
+          <ManifestSeal beforeSeal={!protectDone && modeChoice} hidden={protectMode !== 'manifest' || !!resumedJob} output={manifestOutput} jobScope={localScope} newJobId={newJobId} onJob={(row, scope) => { setResumedJob(null); setPendingResume(null); addJob(row, scope); }} ask={!!pendingResume && protectMode === 'manifest'} onKeep={() => setPendingResume(null)} onRunning={setManifestRunning} setOutput={setManifestOutput} carry={carryToLarge} common={sealCommon} jobRef={jobRef} signingKey={signingKey} pilotLine={pilotLine} onActiveChange={setManifestSealActive} onUnsaved={setManifestUnsaved} onSealed={__REGISTRY_URL__ ? registrySealed : undefined} onDone={setManifestSealed} onSealMore={() => { setJobRef(''); afterSealMore(); }} shareNote={__REGISTRY_URL__ ? <RegistryShareNote /> : null} />
           {!protectDone && <>
-            <fieldset className="mode-choice">
-              <legend>What are you sealing?</legend>
-              <label><input type="radio" name="protect-mode" value="manifest" checked={protectMode === 'manifest'} disabled={!!busy} onChange={() => setProtectMode('manifest')} />Large files: fingerprint only, files stay where they are</label>
-              <label><input type="radio" name="protect-mode" value="embedded" checked={protectMode === 'embedded'} onChange={() => setProtectMode('embedded')} />Small file: seal the whole file, up to 45 MiB</label>
-            </fieldset>
             {/* Receipts sent before this layout say "open #/app/protect and paste": point them at Verify. */}
             <p className="seal-verify-link"><a href={workspaceHref('verify')} onClick={(e) => { if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return; e.preventDefault(); navigate('verify'); }}>Checking a receipt someone sent you? Go to Verify</a></p>
           </>}
@@ -2081,7 +2085,7 @@ function App() {
         </div></section>
       </div>
       {screen === 'verify' && shownVerifyMode === 'files' && <section className="screen verify-more" aria-label="Other checks">
-        <p className="verify-sample"><a className="standalone-link" href={routeHash('verify', { sample: 'support-case' })}>Try a sample</a></p>
+        {!caseSampleWanted && <p className="verify-sample"><a className="standalone-link" href={routeHash('verify', { sample: 'support-case' })}>Try a sample</a></p>}
                 <details ref={advancedRef} className="report-details verify-advanced" onKeyDown={closeDisclosure}><summary><span id="verify-title">More options: check a flight log with a receipts file</span> <ChevronDown size={17} aria-hidden="true" /></summary><div className="panel-body input-grid"><div><label className="field-label" htmlFor="log-input">HashWing / FlightSeal .fseal log <span>(up to {fmtBytes(MAX_UI_BYTES)})</span></label><input id="log-input" type="file" accept=".fseal,application/octet-stream" onChange={(e) => chooseLog(e.target.files?.[0] || null)} /></div><div><label className="field-label" htmlFor="receipt-input">Witness receipts <span>(optional)</span></label><input id="receipt-input" ref={receiptInputRef} type="file" accept=".receipts,text/plain" aria-invalid={receiptInputError ? 'true' : undefined} aria-describedby={receiptInputError ? 'receipt-input-error' : undefined} onChange={(e) => chooseReceipts(e.target.files?.[0] || null)} />{receiptLoading && <p className="field-hint" role="status">Reading receipts…</p>}{receiptInputError && <p id="receipt-input-error" className="field-hint receipt-error">{receiptInputError}</p>}{receiptSelected && <button className="button secondary remove-receipts" type="button" onClick={removeReceipts}>Remove receipts</button>}</div><div className="field-wide"><label className="field-label" htmlFor="trusted-key">Public key for receipt check <span>(64 lowercase hexadecimal digits)</span></label><input id="trusted-key" className="mono-input" value={keyText} onChange={(e) => { invalidateCheck(); setKeyText(e.target.value); }} autoComplete="off" spellCheck="false" /><TrustedKeyPinControls value={keyText} onUse={(value) => { invalidateCheck(); setKeyText(value); }} /></div><div className="field-wide actions-row"><button className="button secondary" type="button" disabled={!logFile || logFile.size > MAX_UI_BYTES || receiptLoading || !!receiptInputError || !!busy} onClick={verifyPicked}>Run check</button><button className="button secondary" type="button" disabled={!!busy} onClick={() => loadDemo(false)}>Load included 800-record demo</button></div></div></details>
         {result && !protectView && <nav className="workbench-tabs result-tabs" aria-label="Result views">{[['', 'Result'], ['records', 'Records'], ['receipts', 'Receipts']].map(([tab, label]) => <a key={label} href={workspaceHref('verify', { sample: currentSample, record: selectedRecord, tab })} aria-current={(resultTab || '') === tab ? 'page' : undefined} onClick={(e) => { if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return; e.preventDefault(); navigate('verify', { tab }); }}>{label}</a>)}</nav>}
         {result && !protectView && !resultTab && <ResultPanel result={result} resultTitle={resultTitle} reportText={reportText} onDownloadText={() => download('hashwing-verification-report.txt', reportText)} onDownloadMarkdown={() => download('hashwing-evidence-report.md', reportMarkdown, 'text/markdown;charset=utf-8')} onDownloadJson={() => download('hashwing-verification-report.json', reportJson, 'application/json')} onNavigate={navigate} onShare={() => setShareDialogOpen(true)} trust={shownTrust} />}
@@ -2131,7 +2135,7 @@ function AuthPage({ mode, returnTo, guestCanImport, currentSampleName, outputNee
     <SkipLink targetId="auth-main" />
     <header className="auth-header"><a className="landing-brand" href="#/"><span className="brand-mark" aria-hidden="true">H</span><span>HashWing</span></a><nav className="auth-persistent-actions" aria-label="Workspace"><a href="#/app/sandbox">Launch Workspace</a></nav><a href="#/">Home</a></header>
     <main id="auth-main" className={`auth-layout${creating ? ' auth-signup' : ''}`} tabIndex="-1">
-      <section className="auth-context"><span className="landing-kicker">Local profile</span><h1>{creating ? 'Keep your workspace context.' : 'Return to your saved view.'}</h1><p>Profiles are stored only in this browser. They help restore an included-sample view; they do not upload files or create a cloud account.</p><ul><li><Check size={16} aria-hidden="true" />All HashWing tools stay free.</li><li><Check size={16} aria-hidden="true" />Flight logs, receipts and keys are not saved in a profile.</li><li><Check size={16} aria-hidden="true" />Passwords use a salted PBKDF2 verifier on this device.</li></ul><a href="#/app/help">Read local handling and trust limits <ArrowRight size={14} aria-hidden="true" /></a></section>
+      <section className="auth-context"><h1>Local profile</h1><p>Profiles are stored only in this browser. They help restore an included-sample view; they do not upload files or create a cloud account.</p><ul><li><Check size={16} aria-hidden="true" />Flight logs, receipts and keys are not saved in a profile.</li><li><Check size={16} aria-hidden="true" />Passwords use a salted PBKDF2 verifier on this device.</li></ul><a href="#/app/guide">Read local handling and trust limits <ArrowRight size={14} aria-hidden="true" /></a></section>
       <section className="auth-form-wrap" aria-labelledby={`page-${mode}`}><div className="auth-form-card"><p className="landing-kicker">{creating ? 'New on this device' : 'Saved on this device'}</p><h2 id={`page-${mode}`} tabIndex="-1">{creating ? 'Create a local profile' : 'Open a local profile'}</h2><form onSubmit={submit} noValidate>
         {outputNeedsAck && <div className="auth-output-warning" role="alert"><p>This tab has work that is not saved yet. Download it before you open a profile.</p>{unsavedControl}<button type="button" className="auth-return-workspace" onClick={onReturnToWorkspace}>Return to workspace</button></div>}
         <div className="auth-field"><label htmlFor="auth-email">Email</label><input id="auth-email" type="email" name="email" autoComplete="email" inputMode="email" maxLength="254" required value={email} onChange={(event) => setEmail(event.target.value)} /></div>
@@ -2613,7 +2617,7 @@ const friendlyLimit = (cause) => cause instanceof RangeError && /exceeds 65536 b
 // Every part not yet saved had its download started (a click, not proof): the unsaved-work gate can then offer "I saved it".
 const startedAll = (r) => ['file', 'receipt'].every((k) => r.saved?.[k] || r.requested?.[k]);
 
-function ManifestSeal({ hidden, output, setOutput, carry, common, jobRef, signingKey, pilotLine = '', onActiveChange, onUnsaved, onSealed, onDone, onSealMore, shareNote, jobScope, newJobId, onJob, ask, onKeep, onRunning }) {
+function ManifestSeal({ beforeSeal = null, hidden, output, setOutput, carry, common, jobRef, signingKey, pilotLine = '', onActiveChange, onUnsaved, onSealed, onDone, onSealMore, shareNote, jobScope, newJobId, onJob, ask, onKeep, onRunning }) {
   const [files, setFiles] = useState([]);
   const [caseId, setCaseId] = useState('');
   const [supportCase, setSupportCase] = useState(false);
@@ -2800,6 +2804,7 @@ function ManifestSeal({ hidden, output, setOutput, carry, common, jobRef, signin
     <input id="manifest-files" type="file" multiple disabled={busy} aria-invalid={error ? 'true' : undefined} aria-describedby={error ? 'manifest-error' : undefined} onChange={(e) => choose(e.target.files)} />
     {error && <p id="manifest-error" className="field-hint receipt-error">{error}</p>}
     {files.length > 0 && <><FileProgressList files={files} progress={progress} idPrefix="manifest-seal" label="Selected files" /><FileTotals rows={files} /></>}
+    {files.filter((file) => file.size === 0).map((file, index) => <p key={`empty-${index}`} className="field-hint">{file.name} is empty (0 bytes).</p>)}
     {common}
     <label className="field-label" htmlFor="proof-case-id">Case ID <span>(for a proof bundle)</span></label>
     <input id="proof-case-id" type="text" aria-describedby={caseId.trim() ? "proof-case-hint" : undefined} value={caseId} maxLength={64} disabled={busy} onChange={(e) => { setError(''); setCaseId(e.target.value); }} />
@@ -2838,6 +2843,7 @@ function ManifestSeal({ hidden, output, setOutput, carry, common, jobRef, signin
       </div>)}
       <p className="field-hint">Receipt interval: 1 record. {signingKey?.privateKeyPem ? 'Signed with the key loaded under Trust.' : 'No signing key loaded: a one-time key signs this list and is then discarded.'}</p>
     </div></details>
+    {beforeSeal}
     <button id="manifest-seal" className="button primary" type="button" disabled={!files.length || busy} onClick={seal}>Seal the list</button>
     {phase === 'hashing' && <div className="seal-progress"><label htmlFor="manifest-seal-progress">Sealing {(progress?.index ?? 0) + 1} of {files.length} · {sizes}</label><progress id="manifest-seal-progress" max={Math.max(1, total)} value={doneBytes} aria-valuetext={sizes} /><button className="button secondary" type="button" onClick={() => controllerRef.current?.abort()}>Cancel</button></div>}
     {phase === 'sealing' && <p aria-hidden="true">Sealing…</p>}

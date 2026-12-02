@@ -165,3 +165,24 @@ README links to it. GitHub Pages cannot send custom headers. The exact options:
 (c) keep Pages as it is and record in writing that its copy can be framed and has only the `<meta>` CSP.
 With (a) or (b), also add `Permissions-Policy` to `vercel.json` to match `customHttp.yml`, and update AGENTS.md and
 [architecture and readiness](architecture-readiness.md).
+
+## Council second pass (fix/console-usable)
+
+The same four personas re-walked a local build of this branch (390 and 1440 px), backed by `newweb/tests/usable.mjs`
+(15 checks; 12 failed before the fixes). No page errors.
+
+- **Priya (C-1, C-6, C-8).** "What are you sealing?" now sits directly above the Seal button, and Seal is
+  disabled with the size message as soon as a file over 45 MiB is chosen for Small file. It stays below the files
+  because owner decision 25 puts Small file below the files. The support-case sample no longer shows the internal
+  file name or a second "Try a sample" link. Still open: the PX4 sample keeps its "Try a sample" link, and the empty
+  result rows in F-06 are not changed.
+- **Marco (C-2, C-4, C-7).** Seal and Verify show "Not ready offline yet" until the service worker holds the offline
+  copy, then "Ready offline"; both link to Help. Nav links no longer carry `?record=0`. Without file names, a changed
+  copy now reads "1 missing or changed" rather than "1 missing". File names are still not on by default; that is the
+  owner's choice.
+- **Sam (C-5).** The profile limits link opens Help, not-found offers "Go to Home", and `#/app/px4-intact` lands on
+  the PX4 sample. Keyboard order and the skip link still work at 320 px with reduced motion. The VoiceOver pass
+  (C-9) is still an owner task.
+- **Lee (C-3, C-7).** `#/app/system` redirects without its four requests. CI now fails if `docs/console` differs
+  from a fresh build. `tests/web/smoke_live.mjs` covers a deploy: Vercel passes 5 of 5; Pages fails only the CSP-header
+  check until the owner chooses a host.

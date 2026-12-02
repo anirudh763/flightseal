@@ -1317,3 +1317,7 @@ table.jobs-table { min-width: 0; width: 100%; table-layout: auto; }
 .support-absent input[type="text"], .support-absent input:not([type]) { flex-basis: 100%; }
 .support-status ul { margin: 6px 0; padding-left: 20px; display: grid; gap: 6px; }
 .support-status li { overflow-wrap: anywhere; }
+
+/* Offline readiness on Seal and Verify (audit C-4): a quiet status, linked to Help. */
+.offline-state { margin: 0; padding: 0 16px; font-size: 12px; text-align: right; }
+.offline-state a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 4px; color: var(--muted); }

@@ -7,6 +7,7 @@ for (const [suffix, hash] of [
   ['?sample=truncated&record=12', '#/records?sample=truncated&record=12'],
   ['#/records/742?sample=intact', '#/records?sample=intact&record=742'],
   ['#/receipts/2?sample=rewritten', '#/receipts?sample=rewritten&receipt=2'],
+  ['#/verify?sample=px4-intact', '#/verify?sample=px4'], ['?sample=px4-intact', '#/sandbox?sample=px4'],
   ['#/verify', '#/verify'], ['#/jobs', '#/jobs'], ['#/telemetry', '#/telemetry'],
   ['?sample=private-filename&token=secret#/records/../../../evil', '#/records'],
 ]) test(`canonical redirect preserves only known navigation: ${suffix || 'root'}`, () => {
