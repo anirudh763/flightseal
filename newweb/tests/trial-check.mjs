@@ -185,6 +185,14 @@ try {
     cardZip = await sealAndSave(operator, 'HW-TRIAL-001-card.hashwing.zip');
   });
 
+  let unnamedZip;
+  await check('operator: seals the card files with names off (the default) and downloads its proof', async () => {
+    await openSeal(operator);
+    await operator.locator('#manifest-files').setInputFiles([FLIGHT, NOTE, INDEX]);
+    await operator.getByLabel('Case ID').fill('HW-TRIAL-001');
+    unnamedZip = await sealAndSave(operator, 'HW-TRIAL-001-unnamed.hashwing.zip');
+  });
+
   const reviewer = await fresh(); // a fresh context: the operator's signer is unknown here
 
   await check('reviewer (card proof): matching originals; four separate rows; the signer stays unconfirmed', async () => {
@@ -206,6 +214,8 @@ try {
     assert.match(r.row['Case completeness'], /^Incomplete: 2 of 3/);
     assert.match(r.row['File integrity'], /^1 match · 1 differs · 1 missing · 0 not in the list$/);
     assert.notEqual(r.headline, 'Verified');
+    for (const width of [320, 768, 1440]) { await reviewer.setViewportSize({ width, height: 900 }); await axeAndFit(reviewer, `card discrepancy ${width}`); }
+    await reviewer.setViewportSize({ width: 1440, height: 900 });
   });
 
   await check('reviewer (card proof): an unexpected original is reported as not in the list', async () => {
@@ -214,6 +224,14 @@ try {
     assert.deepEqual(r.statuses, ['Matches', 'Matches', 'Matches', 'Not in the list']);
     assert.match(r.row['Case completeness'], /^Complete: 3 of 3/);
     assert.match(r.row['File integrity'], /· 1 not in the list$/);
+  });
+
+  await check('reviewer (names off): a changed unnamed copy is not counted as missing or as delivered', async () => {
+    const r = await verify(reviewer, unnamedZip, [FLIGHT, REVIEWER_NOTE]);
+    fourSeparateRows(r);
+    assert.match(r.row['Case completeness'], /^Unsure: 1 of 3 sealed files identified · 2 missing or changed$/);
+    assert.match(r.row['File integrity'], /2 missing or changed · 1 not in the list$/);
+    assert.notEqual(r.headline, 'Verified');
   });
 
   await check('reviewer (case proof): the walkthrough gives its documented results in four separate rows', async () => {

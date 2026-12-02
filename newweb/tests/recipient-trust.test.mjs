@@ -349,10 +349,13 @@ test('manifestReport with the record step: the Result line equals the lowered he
 test('Time source names where each time comes from, apart from integrity and trust', () => {
   assert.equal(timeSource({ proofReport: { flightEnded: LANDING } }), 'Seal: device clock · Flight end: operator reported · No trusted timestamp');
   assert.equal(timeSource({ proofReport: { flightEnded: '' } }), 'Seal: device clock · No trusted timestamp');
-  assert.equal(timeSource({ proofReport: {}, registry: { value: LANDING } }), 'Seal: device clock · Registry acceptance: registry clock · No trusted timestamp');
+  assert.equal(timeSource({ proofReport: {}, registry: { value: 'No account needed' } }), 'Seal: device clock · No trusted timestamp', 'the registry row is not a time source here');
 });
 
 test('completeness counts delivered sealed items, matching or not; extras do not count', () => {
   assert.equal(completenessLine([{ status: 'match' }, { status: 'bytes-differ' }, { status: 'match' }]), 'Complete: 3 of 3 sealed files delivered');
   assert.equal(completenessLine([{ status: 'match' }, { status: 'bytes-differ' }, { status: 'missing' }]), 'Incomplete: 2 of 3 sealed files delivered');
+  // Names off: an unnamed missing item with an unlisted file delivered may be a changed copy; say so, as countsLine does.
+  assert.equal(completenessLine([{ status: 'match', name: '' }, { status: 'missing', name: '' }], [{ name: 'x' }]), 'Unsure: 1 of 2 sealed files identified · 1 missing or changed');
+  assert.equal(completenessLine([{ status: 'match', name: 'a' }, { status: 'missing', name: 'b' }], [{ name: 'x' }]), 'Incomplete: 1 of 2 sealed files delivered');
 });

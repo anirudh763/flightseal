@@ -15,7 +15,7 @@ From `git grep -n "github\.io"` on this branch. "Moved" means this change points
 
 | Where | What | Status |
 |---|---|---|
-| `README.md`, `newweb/index.html` (canonical, `og:url`, `og:image`, `twitter:image`, JSON-LD), `docs/trial/hw-trial-001/README.md` | Public links and share tags | Already on Vercel before this change (#74, #80) |
+| `README.md`, `newweb/index.html` (canonical, `og:url`, `og:image`, `twitter:image`, JSON-LD), `docs/trial/hw-trial-001/README.md` | Public links and share tags | Already on Vercel on `main` at 9edb8a4, before this change |
 | `docs/index.html` | Root redirect page | Moved: now has `<link rel="canonical">` to the Vercel console |
 | `handbook/overview.md:12` | Live demo link | Moved |
 | `handbook/operator-guide.md:69`, `:119` | "Open the sandbox", "Open HashWing" | Moved |
@@ -42,7 +42,7 @@ none of it moves on its own. On the new site the user starts empty.
 |---|---|---|
 | Trusted company keys | `localStorage` `flightseal_trusted_keys_v1` (`newweb/src/trusted-keys.mjs:7`) | Every signer reads as not confirmed until the reviewer re-confirms the fingerprint through their known channel |
 | Compromised marks | `localStorage` `hashwing_compromised_fingerprints_v1` (`trusted-keys.mjs:254`) | A key marked compromised is no longer marked. Re-mark it before checking anything from that signer |
-| Local profiles and session | `localStorage` `flightseal_profiles_v1`, `flightseal_session_v1`, `flightseal_logout_v1`, `flightseal_logouts_v1`, legacy `hashwing:*` keys (`newweb/src/local-auth.mjs:12-21`) | Profiles are absent. An encrypted profile backup (`newweb/src/profile-backup.mjs`) is the way across |
+| Local profiles and session | `localStorage` `flightseal_profiles_v1`, `flightseal_session_v1`, `flightseal_logout_v1`, `flightseal_logouts_v1`, legacy `hashwing:*` keys (`newweb/src/local-auth.mjs:12-21`) | Profiles are absent. The encrypted profile backup (`newweb/src/profile-backup.mjs`) exports from the old site and restores into the current site's storage; a restore across these two origins has not been tested |
 | Registry outbox | IndexedDB `hashwing-outbox-v1-<sha256(scope)>` (`newweb/src/outbox.mjs:217`) | Unsent registry submissions stay on the old origin. Only on a registry-enabled build; the public build has the registry off |
 | Registry sign-in | `sessionStorage` `hashwing-registry-token` (`newweb/src/registry-ui.jsx:11`) | Signed out (tab-scoped anyway) |
 | Jobs | IndexedDB `hashwing-jobs-v1-<sha256(scope)>` (`newweb/src/jobs-store.mjs:27`) | Job history is empty |
@@ -51,8 +51,9 @@ none of it moves on its own. On the new site the user starts empty.
 | Theme and first-run hints | `localStorage` `flightseal-theme`, `flightseal_quickstart_*` | Cosmetic |
 | `navigator.storage.persist()` | Not called anywhere in `newweb/src` or `docs/` | Nothing to carry. On both origins the data above is best-effort storage the browser may evict |
 
-Signing private keys are not stored by the browser: the console offers a `.pem` download
-(`newweb/src/signing-keys.mjs`), so a sender's key moves with that file.
+Signing private keys are not kept in browser storage: the console holds a loaded or generated key in page memory
+only (`newweb/src/main.jsx:261`, `useState(null)`; an imported key reads "Imported for this tab only") and offers a
+`.pem` download (`newweb/src/signing-keys.mjs`). A sender's key moves with that file, on either origin.
 
 ## The duplicate Vercel project "wt"
 

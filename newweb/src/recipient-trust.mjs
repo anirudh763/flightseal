@@ -68,12 +68,15 @@ export function timeFields({ landing = '', landingSigned = false, sealedAt = '',
 }
 
 /** The Time source result row: where the case's times come from, kept apart from integrity and signer trust. */
-export function timeSource({ proofReport = null, registry = null } = {}) {
-  return ['Seal: device clock', ...(proofReport?.flightEnded ? ['Flight end: operator reported'] : []), ...(registry ? ['Registry acceptance: registry clock'] : []), 'No trusted timestamp'].join(' · ');
+export function timeSource({ proofReport = null } = {}) { // the registry's own time stays on its Details row
+  return ['Seal: device clock', ...(proofReport?.flightEnded ? ['Flight end: operator reported'] : []), 'No trusted timestamp'].join(' · ');
 }
 /** Completeness for a proof list without a support case: sealed items delivered, matching or not. */
-export function completenessLine(items = []) {
+export function completenessLine(items = [], extras = []) {
   const delivered = items.filter((item) => item.status !== 'missing').length;
+  // As in countsLine: an unnamed (or ambiguous) missing item may be a changed copy among the extra files (AC-55).
+  const unsure = extras.length ? items.filter((item) => item.status === 'missing' && (!item.name || item.ambiguous)).length : 0;
+  if (unsure) return `Unsure: ${delivered} of ${items.length} sealed files identified · ${unsure} missing or changed`;
   return `${delivered === items.length ? 'Complete' : 'Incomplete'}: ${delivered} of ${items.length} sealed files delivered`;
 }
 

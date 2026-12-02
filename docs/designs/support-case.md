@@ -8,8 +8,9 @@ in Verify.
 
 The operator seals one support case: a case ID, case type, software build reference, a short observed-behavior note,
 and three expected artifacts (flight export, debug log, operator note). Any artifact may be absent. The reviewer
-receives the proof ZIP and the delivered originals through their usual channel. They see, as three separate results,
-whether the case is complete, whether the delivered files match, and whether they trust the signer.
+receives the proof ZIP and the delivered originals through their usual channel. They see, as four separate results,
+whether the case is complete, whether the delivered files match, whether they trust the signer, and where the times
+come from.
 
 ## Data model
 

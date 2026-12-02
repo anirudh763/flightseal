@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+### Verify: four separate results; HW-TRIAL-001 check; hosting migration notes
+
+- A checked proof ZIP shows Case completeness (Completeness for a list without a support case), File integrity,
+  Signer trust and Time source as separate rows before Details. Before this, time sources were only under Details,
+  and a plain list folded missing files into the integrity count. Verification logic and every verdict are unchanged.
+- `newweb/tests/trial-check.mjs` runs the HW-TRIAL-001 files end to end, also in Playwright WebKit. The uncoached
+  packet is `docs/trial/hw-trial-001/uncoached-packet.md`. Handbook links point at https://flightseal.vercel.app;
+  `handbook/HOSTING_MIGRATION.md` lists what a switch from GitHub Pages leaves behind.
+
 ### Console navigation: three sidebar items
 
 - The sidebar is Seal, Verify and Trust, plus a collapsed Flight-log tools group (Flight-log samples, Inspect
