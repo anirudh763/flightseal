@@ -82,8 +82,10 @@ It was not touched by this change. If it serves nothing anyone uses, deleting it
 
 ## Rollback
 
-1. Revert the link commit(s) of this change (README and handbook links, the `docs/index.html` canonical tag); the
-   console build needs `newweb/index.html` reverted and a rebuild of `docs/console` by the repository's rule.
+1. Revert the link edits this change made: `handbook/overview.md`, `handbook/operator-guide.md`,
+   `handbook/THREAT_MODEL.md`, `handbook/README.md` (the link to this page) and the canonical tag in `docs/index.html`.
+   README, `newweb/index.html` and the trial README's Vercel links predate this change; reverting those as well means
+   reverting their own earlier commits and rebuilding `docs/console` by the repository's rule.
 2. Pages keeps serving throughout, so users who stayed there lose nothing. Data a user created on Vercel stays on
    Vercel, and the reverse; tell anyone who switched to repeat step 2 above in the other direction.
 3. No server state, DNS or Vercel setting is changed by this migration, so there is nothing else to roll back.

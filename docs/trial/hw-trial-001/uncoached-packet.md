@@ -11,7 +11,10 @@ synthetic. No participant has run this packet yet, so there are no results.
 | Reviewer | The README's **Reviewer card** section only, the operator's proof ZIP, `operator/flight.tlog` and `reviewer/inspection-note.txt` (no index) | The operator card, the facilitator protocol, this page, the expected results |
 | Facilitator | This page, the README's facilitator protocol, a private copy of [scorecard.csv](scorecard.csv) | |
 
-Links in both cards point at <https://flightseal.vercel.app/flightseal/>. Each role uses a fresh browser profile.
+Links in both cards point at <https://flightseal.vercel.app/flightseal/>. Give the reviewer the trial link
+<https://flightseal.vercel.app/flightseal/console/#/app/verify?trial=hw-trial-001>: a tab opened from it hides **Try a sample**, which is this trial's
+discrepancy run and would give the answer away. Each role uses a fresh browser profile. The trial link works only once
+this change is deployed; check that **Try a sample** is absent before the session.
 
 ## Before the session (technical validation, not participant data)
 

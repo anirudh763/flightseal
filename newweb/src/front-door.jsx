@@ -19,7 +19,7 @@ export function FrontDoor({ notice, sampleHref, installKind, onInstall, onFeedba
         <div className="front-door-actions">
           <div className="front-door-action"><a className="button primary" href={routeHash('protect')} aria-describedby="front-door-seal-for">Seal files</a><p id="front-door-seal-for" className="front-door-for">For the person sending files</p></div>
           <div className="front-door-action"><a className="button secondary" href={routeHash('verify')} aria-describedby="front-door-verify-for">Verify files</a><p id="front-door-verify-for" className="front-door-for">For the person receiving them</p></div>
-          <a className="front-door-sample" href={sampleHref}>Try a sample</a>
+          {sampleHref && <a className="front-door-sample" href={sampleHref}>Try a sample</a>}
         </div>
         <p className="front-door-note">Files stay on this device. No account needed.</p>
       </section>

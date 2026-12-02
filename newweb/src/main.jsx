@@ -123,6 +123,11 @@ const problemLabel = (token) => ({
 
 function App() {
   const [route, setRoute] = useState(() => parseLocation(location));
+  // Uncoached trial link (#/app/verify?trial=hw-trial-001): the support-case sample is that trial's discrepancy run,
+  // so a tab opened from the link hides every way to it, for the rest of the tab (sessionStorage).
+  const trialLink = route.params?.get('trial') === 'hw-trial-001';
+  if (trialLink) try { sessionStorage.setItem('hashwing-trial', 'hw-trial-001'); } catch { /* the URL still hides it */ }
+  const trialMode = trialLink || (() => { try { return sessionStorage.getItem('hashwing-trial') === 'hw-trial-001'; } catch { return false; } })();
   const screen = route.screen;
   const productMode = !location.pathname.startsWith('/flightseal/') && location.pathname !== '/console/';
   const canonicalPage = productMode ? route.canonical : null;
@@ -1326,7 +1331,7 @@ function App() {
   const [caseSample, setCaseSample] = useState(null); // { proof, originals } while the sample is the loaded bundle
   const [caseSampleError, setCaseSampleError] = useState('');
   const [caseSampleTry, setCaseSampleTry] = useState(0);
-  const caseSampleWanted = route.kind === 'workspace' && route.screen === 'verify' && route.params.get('sample') === 'support-case';
+  const caseSampleWanted = route.kind === 'workspace' && route.screen === 'verify' && route.params.get('sample') === 'support-case' && !trialMode;
   const caseSampleActive = !!caseSample && proofInput === caseSample.proof;
   useEffect(() => {
     if (!caseSampleWanted) { if (caseSample) { setCaseSample(null); if (proofInput === caseSample.proof) void pickProofInput(null); } setCaseSampleError(''); return undefined; }
@@ -1854,7 +1859,7 @@ function App() {
       <div className="actions-row"><button type="button" className="button secondary" onClick={() => { setRescue(null); setDiscardAsk(false); setUnsavedAsk(null); }}>Delete it</button><button type="button" className="button secondary" onClick={() => setDiscardAsk(false)}>Keep it</button></div></>
       : <div className="actions-row"><button type="button" className="button secondary" onClick={() => setDiscardAsk(true)}>Discard</button></div>}
   </section>;
-  if (route.kind === 'landing') return <FrontDoor notice={rescueNotice} key={privateResetVersion} sampleHref={routeHash('verify', { sample: 'support-case' })} installKind={installKind} onInstall={installApp} onFeedback={() => setFeedbackDialogOpen(true)} installOpen={installDialogOpen} onInstallClose={() => setInstallDialogOpen(false)} feedbackOpen={feedbackDialogOpen} onFeedbackClose={() => setFeedbackDialogOpen(false)} route={route.route} />;
+  if (route.kind === 'landing') return <FrontDoor notice={rescueNotice} key={privateResetVersion} sampleHref={trialMode ? null : routeHash('verify', { sample: 'support-case' })} installKind={installKind} onInstall={installApp} onFeedback={() => setFeedbackDialogOpen(true)} installOpen={installDialogOpen} onInstallClose={() => setInstallDialogOpen(false)} feedbackOpen={feedbackDialogOpen} onFeedbackClose={() => setFeedbackDialogOpen(false)} route={route.route} />;
   if (route.kind === 'signup' || route.kind === 'login') return <AuthPage
     key={privateResetVersion}
     mode={route.kind}
@@ -2093,7 +2098,7 @@ function App() {
         </div></section>
       </div>
       {screen === 'verify' && shownVerifyMode === 'files' && <section className="screen verify-more" aria-label="Other checks">
-        {!caseSampleWanted && <p className="verify-sample"><a className="standalone-link" href={routeHash('verify', { sample: 'support-case' })}>Try a sample</a></p>}
+        {!caseSampleWanted && !trialMode && <p className="verify-sample"><a className="standalone-link" href={routeHash('verify', { sample: 'support-case' })}>Try a sample</a></p>}
                 <details ref={advancedRef} className="report-details verify-advanced" onKeyDown={closeDisclosure}><summary><span id="verify-title">More options: check a flight log with a receipts file</span> <ChevronDown size={17} aria-hidden="true" /></summary><div className="panel-body input-grid"><div><label className="field-label" htmlFor="log-input">HashWing / FlightSeal .fseal log <span>(up to {fmtBytes(MAX_UI_BYTES)})</span></label><input id="log-input" type="file" accept=".fseal,application/octet-stream" onChange={(e) => chooseLog(e.target.files?.[0] || null)} /></div><div><label className="field-label" htmlFor="receipt-input">Witness receipts <span>(optional)</span></label><input id="receipt-input" ref={receiptInputRef} type="file" accept=".receipts,text/plain" aria-invalid={receiptInputError ? 'true' : undefined} aria-describedby={receiptInputError ? 'receipt-input-error' : undefined} onChange={(e) => chooseReceipts(e.target.files?.[0] || null)} />{receiptLoading && <p className="field-hint" role="status">Reading receipts…</p>}{receiptInputError && <p id="receipt-input-error" className="field-hint receipt-error">{receiptInputError}</p>}{receiptSelected && <button className="button secondary remove-receipts" type="button" onClick={removeReceipts}>Remove receipts</button>}</div><div className="field-wide"><label className="field-label" htmlFor="trusted-key">Public key for receipt check <span>(64 lowercase hexadecimal digits)</span></label><input id="trusted-key" className="mono-input" value={keyText} onChange={(e) => { invalidateCheck(); setKeyText(e.target.value); }} autoComplete="off" spellCheck="false" /><TrustedKeyPinControls value={keyText} onUse={(value) => { invalidateCheck(); setKeyText(value); }} /></div><div className="field-wide actions-row"><button className="button secondary" type="button" disabled={!logFile || logFile.size > MAX_UI_BYTES || receiptLoading || !!receiptInputError || !!busy} onClick={verifyPicked}>Run check</button><button className="button secondary" type="button" disabled={!!busy} onClick={() => loadDemo(false)}>Load included 800-record demo</button></div></div></details>
         {result && !protectView && <nav className="workbench-tabs result-tabs" aria-label="Result views">{[['', 'Result'], ['records', 'Records'], ['receipts', 'Receipts']].map(([tab, label]) => <a key={label} href={workspaceHref('verify', { sample: currentSample, record: selectedRecord, tab })} aria-current={(resultTab || '') === tab ? 'page' : undefined} onClick={(e) => { if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return; e.preventDefault(); navigate('verify', { tab }); }}>{label}</a>)}</nav>}
         {result && !protectView && !resultTab && <ResultPanel result={result} resultTitle={resultTitle} reportText={reportText} onDownloadText={() => download('hashwing-verification-report.txt', reportText)} onDownloadMarkdown={() => download('hashwing-evidence-report.md', reportMarkdown, 'text/markdown;charset=utf-8')} onDownloadJson={() => download('hashwing-verification-report.json', reportJson, 'application/json')} onNavigate={navigate} onShare={() => setShareDialogOpen(true)} trust={shownTrust} />}
