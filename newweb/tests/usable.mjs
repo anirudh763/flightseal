@@ -45,6 +45,19 @@ await check('Seal: "What are you sealing?" comes before the Seal button, in DOM 
   }
   await context.close();
 });
+await check('Seal: arrow keys change "What are you sealing?" and focus stays on the chosen radio', async () => {
+  const { context, page } = await fresh();
+  await open(page, '#/app/protect');
+  const focused = () => page.evaluate(() => { const e = document.activeElement; return `${e.tagName}${e.name ? `[${e.name}=${e.value}]` : ''}${e.checked ? ' checked' : ''}`; });
+  await page.focus('input[name="protect-mode"][value="manifest"]');
+  await page.keyboard.press('ArrowDown');
+  assert.equal(await focused(), 'INPUT[protect-mode=embedded] checked', 'ArrowDown');
+  assert.equal(await page.locator('fieldset.mode-choice').count(), 1, 'one mode choice on the page');
+  await page.keyboard.press('ArrowUp');
+  assert.equal(await focused(), 'INPUT[protect-mode=manifest] checked', 'ArrowUp');
+  assert.equal(await page.locator('fieldset.mode-choice').count(), 1, 'one mode choice on the page');
+  await context.close();
+});
 
 // C-4 / F-07: readiness is shown where people work.
 await check('Seal and Verify say "Not ready offline yet" when no service worker can run, linked to Help', async () => {
@@ -94,6 +107,12 @@ await check('Sidebar links carry no record parameter, and Home\'s title is not r
   await open(page, '#/app/protect');
   const hrefs = await page.evaluate(() => [...document.querySelectorAll('#primary-nav a[href]')].map((a) => a.getAttribute('href')));
   assert.deepEqual(hrefs.filter((h) => /record=/.test(h)), []);
+  // Clicking (not just the href) leaves no record=0 behind. (A sample load keeps ?record=0: it selects the first
+  // record, where no record means the problem or last one.)
+  await page.locator('#primary-nav').getByRole('link', { name: 'Verify', exact: true }).click(); await settle(page);
+  assert.equal(await page.evaluate(() => location.hash), '#/app/verify');
+  await page.locator('#primary-nav').getByRole('link', { name: 'Seal', exact: true }).click(); await settle(page);
+  assert.equal(await page.evaluate(() => location.hash), '#/app/protect');
   await context.close();
 });
 await check('An old #/app/system link redirects to Verify without calling health endpoints', async () => {

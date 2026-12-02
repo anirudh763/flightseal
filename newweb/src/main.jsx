@@ -402,10 +402,18 @@ function App() {
   const resumeFocusRef = useRef('');
   const protectDone = !!resumedJob || (protectMode === 'embedded' ? !!protectSealed : manifestSealed);
   // Chosen before the Seal button, below the files and case details (audit C-1; decision 25 keeps Small file below).
+  // It sits above each mode's own Seal button, so a mode change remounts it: keep focus on the chosen radio.
+  const modeFocusRef = useRef(false);
+  const chooseMode = (mode) => (e) => { modeFocusRef.current = e.target === document.activeElement; setProtectMode(mode); };
+  useLayoutEffect(() => {
+    if (!modeFocusRef.current) return;
+    modeFocusRef.current = false;
+    document.querySelector('input[name="protect-mode"]:checked')?.focus();
+  }, [protectMode]);
   const modeChoice = <fieldset className="mode-choice">
     <legend>What are you sealing?</legend>
-    <label><input type="radio" name="protect-mode" value="manifest" checked={protectMode === 'manifest'} disabled={!!busy} onChange={() => setProtectMode('manifest')} />Large files: fingerprint only, files stay where they are</label>
-    <label><input type="radio" name="protect-mode" value="embedded" checked={protectMode === 'embedded'} onChange={() => setProtectMode('embedded')} />Small file: seal the whole file, up to 45 MiB</label>
+    <label><input type="radio" name="protect-mode" value="manifest" checked={protectMode === 'manifest'} disabled={!!busy} onChange={chooseMode('manifest')} />Large files: fingerprint only, files stay where they are</label>
+    <label><input type="radio" name="protect-mode" value="embedded" checked={protectMode === 'embedded'} onChange={chooseMode('embedded')} />Small file: seal the whole file, up to 45 MiB</label>
   </fieldset>;
   const [manifestRunning, setManifestRunning] = useState(false); // Large files is reading or sealing
   const sealRunning = protectStep > 0 || manifestRunning; // a seal in progress: Resume would hide it and then its result
@@ -469,7 +477,7 @@ function App() {
     const routeName = [...NAV,...CANONICAL_NAV].some(([key]) => key === next) ? next : 'not-found';
     const params = {
       sample: options.sample === undefined ? currentSample : options.sample,
-      record: options.record === undefined ? selectedRecord : options.record,
+      record: 'record' in options ? options.record : selectedRecord, // { record: undefined } leaves it out of the URL
       tab: options.tab,
     };
     const nextUrl = productMode ? productHref(routeName, params) : routeHash(routeName, params);
@@ -1905,7 +1913,7 @@ function App() {
 
   // AC-66: the session strip and source actions belong to Verify and the More tools pages only.
   const hideWorkbenchStrip = canonicalPage ? canonicalPage !== 'workbench' || screen === 'protect' : !WORKBENCH_SCREENS.has(screen);
-  const navLink = ([key, label, Icon]) => <a key={key} href={workspaceHref(key, { sample: currentSample })} aria-current={(productMode ? canonicalPage : screen) === key ? 'page' : undefined} onClick={(e) => { if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return; e.preventDefault(); navigate(key); }}><Icon size={16} strokeWidth={1.8} aria-hidden="true" />{productMode && key === 'sandbox' ? 'Upload and seal' : label}</a>;
+  const navLink = ([key, label, Icon]) => <a key={key} href={workspaceHref(key, { sample: currentSample })} aria-current={(productMode ? canonicalPage : screen) === key ? 'page' : undefined} onClick={(e) => { if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return; e.preventDefault(); navigate(key, { record: undefined }); }}><Icon size={16} strokeWidth={1.8} aria-hidden="true" />{productMode && key === 'sandbox' ? 'Upload and seal' : label}</a>;
   return <div className={`app-shell${canonicalPage ? ` canonical-page canonical-${canonicalPage}` : ''}`}>
     <a className="skip-link" href="#main" onClick={(event) => { event.preventDefault(); document.getElementById('main')?.focus(); }}>Skip to content</a>
     <aside className="workbench-rail" aria-label="HashWing">
@@ -2011,7 +2019,7 @@ function App() {
             details={<>{protectSealed.savedKey && <SenderFingerprint fingerprint={protectSealed.fingerprint} />}<details className="report-details handoff-about"><summary>What is this? <ChevronDown size={17} aria-hidden="true" /></summary><div className="manifest-options-body prose"><p>{protectSealed.savedKey ? 'Signed with the key loaded under Trust. Anyone holding that private key can sign other files, so keep its backup private.' : 'The signing key was made for this file only and was discarded, never stored or exported, so no further receipt can be made with it.'} Anyone can seal a different file with another key; that is why the receipt you send now is what counts later. Sealing shows the file has not changed since now; it cannot show what happened before you sealed it.</p></div></details></>}
             shareNote={__REGISTRY_URL__ ? <RegistryShareNote /> : null}
             onSealMore={sealMoreProtect} />}
-          <ManifestSeal beforeSeal={!protectDone && modeChoice} hidden={protectMode !== 'manifest' || !!resumedJob} output={manifestOutput} jobScope={localScope} newJobId={newJobId} onJob={(row, scope) => { setResumedJob(null); setPendingResume(null); addJob(row, scope); }} ask={!!pendingResume && protectMode === 'manifest'} onKeep={() => setPendingResume(null)} onRunning={setManifestRunning} setOutput={setManifestOutput} carry={carryToLarge} common={sealCommon} jobRef={jobRef} signingKey={signingKey} pilotLine={pilotLine} onActiveChange={setManifestSealActive} onUnsaved={setManifestUnsaved} onSealed={__REGISTRY_URL__ ? registrySealed : undefined} onDone={setManifestSealed} onSealMore={() => { setJobRef(''); afterSealMore(); }} shareNote={__REGISTRY_URL__ ? <RegistryShareNote /> : null} />
+          <ManifestSeal beforeSeal={!protectDone && protectMode === 'manifest' && modeChoice} hidden={protectMode !== 'manifest' || !!resumedJob} output={manifestOutput} jobScope={localScope} newJobId={newJobId} onJob={(row, scope) => { setResumedJob(null); setPendingResume(null); addJob(row, scope); }} ask={!!pendingResume && protectMode === 'manifest'} onKeep={() => setPendingResume(null)} onRunning={setManifestRunning} setOutput={setManifestOutput} carry={carryToLarge} common={sealCommon} jobRef={jobRef} signingKey={signingKey} pilotLine={pilotLine} onActiveChange={setManifestSealActive} onUnsaved={setManifestUnsaved} onSealed={__REGISTRY_URL__ ? registrySealed : undefined} onDone={setManifestSealed} onSealMore={() => { setJobRef(''); afterSealMore(); }} shareNote={__REGISTRY_URL__ ? <RegistryShareNote /> : null} />
           {!protectDone && <>
             {/* Receipts sent before this layout say "open #/app/protect and paste": point them at Verify. */}
             <p className="seal-verify-link"><a href={workspaceHref('verify')} onClick={(e) => { if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return; e.preventDefault(); navigate('verify'); }}>Checking a receipt someone sent you? Go to Verify</a></p>

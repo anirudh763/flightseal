@@ -148,7 +148,7 @@ format, the C++ core or `docs/verifier.js` verdicts (AD-1). Non-goals: dark them
 | --- | --- | --- | --- |
 | 1 | Add `tests/web/smoke_live.mjs` (not a local gate; base URL from an env var): asset names match `docs/console/index.html`, Wasm MIME, CSP header, Try a sample at 390 and 1440 with no console errors, and the console and sample load offline once the service worker controls the page. | AD-9, C-3 | Run against the Pages URL: the CSP-header check fails today. |
 | 2 | CI step that rebuilds the console and diffs it against `docs/console`. (A weak-key refusal in `tools/fseal_py.py` was proposed here, but the Python tools verify no signatures: they hand every signature check to `fseal verify`, which already refuses weak keys. Nothing to add.) | AD-5, AD-7, C-3 | The diff step fails on a hand-edited bundle. |
-| 3 | Move "What are you sealing?" above the files list on Seal. | AD-8, C-1 | Browser test: the radio group precedes the Seal button in DOM and Tab order. |
+| 3 | Put "What are you sealing?" directly above the Seal button in both modes, below the files and case details, as decision 25 ([DECISIONS.md:175](DECISIONS.md), from #78: "Seal opens on files, case details and the proof ZIP, with Small file as an option below."). | AD-8, C-1 | Browser test: the radio group precedes the Seal button in DOM and Tab order, and arrow keys keep focus on the chosen radio. |
 | 4 | Changed-copy wording: when names are off, say "1 file doesn't match any sealed fingerprint" rather than "missing", or default names on for proof ZIPs (owner choice; names are signed and visible to the reviewer). | AD-4, AD-8, C-2 | `support-case`/manifest unit test with one edited original. |
 | 5 | Offline readiness indicator on Seal and Verify: "Preparing offline use…" while the first precache runs, then "Ready offline", from the same state Help already shows. | AD-6, AD-9, C-4 | Browser test: on a fresh profile the indicator reads "preparing" before the service worker controls the page and "ready" after. |
 | 6 | Link and route fixes: profile "limits" link to `#/app/guide`; not-found action to Home; map `px4-intact` to `px4`; drop `?record=0` from nav; do not mount the System page's fetches before the redirect. | AD-7, C-5, C-7 | `tests/web/redirect.test.mjs` and `newweb/tests/nav-rules.mjs` cases for each URL. |
@@ -173,7 +173,7 @@ The same four personas re-walked a local build of this branch (390 and 1440 px),
 
 - **Priya (C-1, C-6, C-8).** "What are you sealing?" now sits directly above the Seal button, and Seal is
   disabled with the size message as soon as a file over 45 MiB is chosen for Small file. It stays below the files
-  because owner decision 25 puts Small file below the files. The support-case sample no longer shows the internal
+  because of decision 25 (`handbook/DECISIONS.md:175`). The support-case sample no longer shows the internal
   file name or a second "Try a sample" link. Still open: the PX4 sample keeps its "Try a sample" link, and the empty
   result rows in F-06 are not changed.
 - **Marco (C-2, C-4, C-7).** Seal and Verify show "Not ready offline yet" until the service worker holds the offline
@@ -188,8 +188,7 @@ The same four personas re-walked a local build of this branch (390 and 1440 px),
   check until the owner chooses a host.
 
 Where the shipped fix differs from the plan rows above:
-- Row 3: the choice sits above the Seal button, not above the files list. Owner decision 25 puts Small file below
-  the files.
+- Row 3: first planned as "above the files list"; amended above to match decision 25 (`handbook/DECISIONS.md:175`, #78: "Seal opens on files, case details and the proof ZIP, with Small file as an option below.").
 - Row 4: the wording is "N missing or changed", not "doesn't match any sealed fingerprint". File names are still
   not on by default.
 - Row 5: the waiting state reads "Not ready offline yet", not "Preparing offline use…". It is shown from the same

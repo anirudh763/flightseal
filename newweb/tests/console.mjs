@@ -920,7 +920,7 @@ try {
     await page.waitForFunction(() => document.querySelector('#not-found-title')?.textContent === 'Page not found');
     // Audit F-09: the not-found action opens Home (it used to open Flight-log samples).
     await page.getByRole('button', { name: 'Go to Home' }).click();
-    await page.waitForFunction(() => ['', '#/'].includes(location.hash) && document.querySelector('h1')?.textContent === 'HashWing');
+    await page.waitForFunction(() => ['', '#/'].includes(location.hash) && document.querySelector('h1')?.textContent === 'HashWing' && document.activeElement?.id === 'page-landing');
     await page.evaluate(() => history.back());
     await page.waitForFunction(() => location.hash === '#/404-test/details' && document.querySelector('#page-not-found'));
     await page.evaluate(() => history.forward());
