@@ -136,6 +136,11 @@ jobs:
           node --test tests/trusted-keys.test.mjs tests/recipient-trust.test.mjs tests/pilot-authorization.test.mjs tests/pilot-verify.test.mjs tests/pilot-keys.test.mjs
           node --test tests/jobs-store.test.mjs tests/routes.test.mjs
           npm run build
+      - name: The committed docs/console matches a fresh build (never hand-edited)
+        run: |
+          git diff --exit-code --stat -- docs/console
+          untracked="$(git ls-files --others --exclude-standard -- docs/console)"
+          if [ -n "$untracked" ]; then echo "Not committed: $untracked"; exit 1; fi
       - name: Registry outbox and client unit tests (state machine, backoff, allowlist, owner isolation, stale results)
         run: node --test newweb/tests/outbox.test.mjs newweb/tests/registry-client.test.mjs newweb/tests/registry-session.test.mjs
       - name: Registry outbox in Chromium against the real registry App (DEV ONLY server over the in-memory table)
