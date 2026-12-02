@@ -71,7 +71,7 @@ with explicit input limits; browser files are read-only in a disposable worker. 
 1.8 MB. Native and Node evidence covers a 500 MiB input; the browser run is pending, so this is not a browser
 capacity claim. The browser heap cap is 256 MiB and the input limit 500 MiB. **Rejected:** undocumented whole-file
 buffering. Sandbox sealing is not durable on-drone signing; its private key is ephemeral. See [Wasm notes](../wasm/README.md)
-and [architecture/readiness](ARCHITECTURE.md).
+and [architecture/readiness](architecture-readiness.md).
 
 ### 15. Receipts not validly signed by the trusted key are UNVERIFIED, not TAMPERED
 A receipt that names another key, or carries a signature that does not verify, can be written by anyone, so it is
@@ -102,7 +102,7 @@ The static verifier and CLI are local; no AWS account or resources are configure
 only a possible archive design. Although AWS KMS documents Ed25519, v1 interoperability needs a cross-verification
 fixture for exact message bytes, message type, and public-key encoding; ECDSA cannot replace Ed25519.
 **Rejected:** inferring source-data truth from object immutability or treating a proposal as free hosting/a deployed
-backend. See [architecture](ARCHITECTURE.md) and [FinOps](FINOPS_AND_PRICING.md).
+backend. See [architecture](architecture-readiness.md) and [FinOps](FINOPS_AND_PRICING.md).
 
 ### 18. Reuse the native engine, keep the independent reader
 The console calls C++/OpenSSL in a disposable WebAssembly worker, while the existing JavaScript reader supplies

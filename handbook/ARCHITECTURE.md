@@ -1,182 +1,184 @@
-# Architecture and readiness
+---
+name: HashWing / FlightSeal system
+type: architecture-spine
+purpose: build-substrate
+altitude: initiative
+paradigm: local-first functional core (one native engine, several thin shells), ports-and-adapters at every network edge
+scope: the whole repository as built at 09d6766; the AWS receipt registry keeps its own spine
+status: final
+created: '2026-12-02'
+updated: '2026-12-02'
+sources: [README.md, AGENTS.md, handbook/DECISIONS.md, handbook/DESIGN.md, handbook/architecture-readiness.md, the code cited below]
+---
 
-**Status (2026-11-17):** verification and sealing remain browser-local. The optional HTTP runtime now adds session-owned SQLite workspaces, explicit source/result uploads, durable sessions and logical snapshots alongside direct routes and process health. GitHub Pages remains a static deployment. The native C++ CLI and the new
-WebAssembly bridge and React console are implemented under `wasm/`, `newweb/` and `docs/console/`. No AWS account or credentials are configured, and no cloud resources
-have been created. The optional receipt registry below is implemented and tested locally and in LocalStack, not deployed.
+# Architecture spine
 
-## Current system
+This is the short contract that keeps separately built parts of HashWing consistent. It was derived from the code
+at `09d6766` (brownfield). Measured numbers, deployment notes and the history of each layer are in
+[architecture and readiness](architecture-readiness.md); the reasons behind each call are in
+[DECISIONS.md](DECISIONS.md). The optional AWS receipt registry has its own binding spine,
+[architecture-hashwing-aws.md](../_bmad-output/initiative-hashwing-aws/architecture-hashwing-aws/architecture-hashwing-aws.md);
+its decisions are cited here as `aws:AD-n` and are not renumbered.
 
-```mermaid
-flowchart LR
-  U[Operator / investigator] -->|downloaded .ulg or FLTSEAL1 + optional receipts| B[Static GitHub Pages verifier]
-  B -->|root and legacy-link redirect| C[HashWing React console]
-  C --> N[C++ OpenSSL Wasm worker]
-  C --> I[Independent JS record index]
-  C -->|raw ULog import, source hash and chunk seal| N
-  N --> O[Temporary local OPFS output]
-  PX4[Downloaded PX4 .ulg] -->|local conversion to selected records| CLI[fseal C++ CLI]
-  CLI -->|FLTSEAL1 + Ed25519 receipts| F[Local files]
-  F --> B
-  W[Independent witness] -. separately retains receipts and trusted public key .-> B
-```
+## Paradigm
 
-The single console runs in the user's browser and reads selected files locally. The HTTP adapter serves assets/probes and, when configured with private storage, accepts explicitly saved checked logs, receipts and result metadata. Private signing keys and video are excluded. The server authorizes storage; saved results remain browser-computed, not server-verified.
-It verifies the FLTSEAL1 hash chain and can authenticate receipts with a supplied trusted public key. The C++ core
-and the independent JavaScript reader are separate implementations used for finite parity tests and indexing.
-The C++/OpenSSL WebAssembly bridge is compiled (about 1.97 MB module) and is used by every console verification,
-sealing and mutation operation. PDF generation loads separately when requested.
-Missing-key receipts remain unchecked: the application reports overall UNVERIFIED separately from the unchanged
-native chain-only result. It never fabricates a native receipt-verification result.
-Its browser path uses a dedicated worker and buffered native file I/O. In a fresh task-owned Chrome profile on
-the test Mac, a 1 GiB sealed-file verification took about 12.5 seconds; a separate 1 GiB raw-ULog import, source
-hash, seal, verification and cleanup took about 38.6 seconds, producing 1,026 records and two receipts. Both
-reported a 32 MiB native Wasm heap. Main-thread heartbeat delays stayed below the test's 250 ms threshold.
-These finite local probes are not whole-browser memory measurements, hardware coverage or a service capacity
-guarantee. Private windows or devices with less storage can reject the same workload.
+**Local-first functional core.** One C++17/OpenSSL engine (`src/`) owns the file format, the hash chain, receipts
+and every verdict. It runs natively as the `fseal` CLI and, compiled to WebAssembly (`wasm/bridge.cpp`), inside a
+disposable browser worker. Every other part is a shell around that core: the React console (`newweb/`, built into
+`docs/console/`), the static root redirect (`docs/`), the optional HTTP adapter (`tools/http_server.py`) and the
+optional receipt registry (`registry/`, `infra/`). Independent readers (`tools/fseal_py.py`, `docs/verifier.js`)
+exist to disagree with the core, never to replace it. Files are hashed where they are; servers only ever see what a
+receipt commits to.
 
-PX4 `.ulg` processing is a local post-download step. The Python converter selects and decodes records. The native
-raw importer instead preserves every source byte in `FSRAW001` chunk envelopes plus a final SHA-256 digest record;
-receipt coverage binds those envelopes, not the truth or origin of the source bytes. Supported PX4 scalar fields
-provide a bounded telemetry preview using PX4 unit conventions; custom units and sensor truth are not validated.
-An imported chunk can contain many telemetry samples, so its integrity boundary is not an individual sensor sample.
-Large output is written directly to OPFS through a worker-only synchronous file adapter, with quota checks and an
-explicit clear action. Web Locks protect active outputs in other tabs; abandoned owned outputs are recovered on
-the next visit. Raw import is capped at 1 GiB, verification at 1,025 MiB, and operations have a five-minute deadline.
-No path attests telemetry truth or covers events before sealing.
-The append format can accept a stream, but on-drone or live ground-station sealing has not been validated. The hash
-structure is a sequential SHA-256 chain, not a Merkle tree. A receipt binds a record count and chain head; an
-independently held receipt and independently trusted public key are required for protection against a complete
-rewrite.
-
-## Optional receipt registry on AWS (not deployed)
-
-`registry/` (Python Lambda) and `infra/` (CDK) implement an optional witness server for receipts. A pilot's sealer
-sends a receipt v1 line; the registry checks its Ed25519 signature against the company's enrolled key and stores only
-the commitment: org, key fingerprint, head, count and the time the server received it. A company can hand out
-unguessable share links that show only that commitment. The registry never receives logs, files, manifests, salts,
-per-file digests, file names, GPS or notes, and the browser seals and verifies without it.
+## Boundaries, data flow and trust
 
 ```mermaid
 flowchart LR
-  P[Pilot browser: seal locally] -->|receipt v1 + ID token| G[API Gateway HTTP API + Cognito JWT authorizer]
-  A[Company admin] -->|enroll key, delete, withdraw| G
-  V[Anyone with a share link] -->|GET /v1/shares/token, no login| G
-  G --> L[Lambda python3.12: identity, schema, signature, key state]
-  L --> D[(DynamoDB: commitments, idempotency, shares, tombstones)]
-  F[Original files] -. stay on operator storage .- P
+  subgraph Device["Operator or reviewer device (trusted for its own files)"]
+    CLI["fseal CLI<br/>src/ C++ + OpenSSL"]
+    subgraph Browser["Browser tab, CSP connect-src 'self'"]
+      UI["React console<br/>newweb/src -> docs/console"]
+      W["Wasm worker<br/>wasm/bridge.cpp + docs/wasm"]
+      JS["Independent JS reader<br/>docs/verifier.js"]
+      LS[("localStorage / IndexedDB / OPFS<br/>trusted keys, jobs, outbox, temp output")]
+    end
+    F[("Original files, .fseal, proof ZIP, receipts")]
+  end
+  subgraph Static["Static hosts: Vercel, GitHub Pages; Amplify package prepared"]
+    S["HTML, JS, Wasm, samples, sw.js"]
+  end
+  subgraph Optional["Optional, off in the public build"]
+    H["HTTP adapter + SQLite<br/>tools/http_server.py"]
+    R["Receipt registry<br/>registry/ on AWS, not deployed"]
+  end
+  Witness["Independent witness<br/>keeps receipts + trusted key"]
+  S -->|code only| UI
+  F -->|bytes read locally| W
+  UI <-->|postMessage| W
+  UI --> JS
+  W --> LS
+  UI --> LS
+  CLI --> F
+  UI -->|download| F
+  F -->|operator's own channel| Witness
+  UI -.->|saved results, same origin, flag| H
+  UI -.->|receipt v1 commitment only, flag| R
 ```
 
-**Status.** The code and its tests run locally. The CDK stack synthesises with no credentials. A LocalStack 4.12.0
-community run exercised the Lambda and DynamoDB through a REST API v1 stand-in with a dev-only HS256 identity
-adapter; the HTTP API and Cognito are designed and synthesised only. Nothing has been deployed to real AWS. The
-registry's received time is its own clock, not a trusted timestamp; RFC 3161 and S3 Object Lock are not built.
-$5 a month is a workload target, not a cap.
+| Boundary | Crosses it | Never crosses it |
+| --- | --- | --- |
+| Native core to Wasm | the same C++ source through C exports (`wasm/bridge.cpp:70`, `fseal_verify` at `wasm/bridge.cpp:94`) | a second implementation of signing or chain checks in JS |
+| Console to worker | file handles and size-capped jobs (`docs/wasm/client.mjs:6`-`9`, worker at `docs/wasm/client.mjs:17`, hashing worker at `docs/wasm/client.mjs:73`) | work on the main thread past those caps |
+| Browser to static host | GET of code and samples; CSP `connect-src 'self'` (`vercel.json:23`) | file bytes, keys, verdicts, analytics |
+| Browser to HTTP adapter (optional) | explicitly saved results, exact-Origin checked (`tools/persistence.py:499`) | private keys, reconnect uploads |
+| Browser to registry (optional, build flag) | receipt v1 line plus ID token (`registry/registry/app.py:1`, stored item at `registry/registry/app.py:361`) | logs, files, names, manifests, GPS |
+| Storage | trusted keys in `localStorage` (`newweb/src/trusted-keys.mjs:174`), outbox in IndexedDB (`newweb/src/outbox.mjs:217`), large output in OPFS | anything server-side in the public build |
 
-- [docs/aws/ARCHITECTURE_AWS.md](../docs/aws/ARCHITECTURE_AWS.md): trust boundaries, identity adapter, data stored and never stored, idempotency, withdrawal, deletion and restore
-- [docs/aws/COVERAGE.md](../docs/aws/COVERAGE.md): what was checked locally, in LocalStack, on real AWS (nothing) and designed only
-- [docs/aws/COST.md](../docs/aws/COST.md): us-east-1 estimate, error and abuse scenarios
-- [docs/aws/RUNBOOK_AWS.md](../docs/aws/RUNBOOK_AWS.md): deploy, destroy, roll back, restore, LocalStack
-- [Architecture spine](../_bmad-output/initiative-hashwing-aws/architecture-hashwing-aws/architecture-hashwing-aws.md): the binding decisions for further AWS work
+**Data flow.** Seal: files are read in the worker, hashed, written as FLTSEAL1 records or a signed manifest, and
+downloaded as a `.fseal` or a `hashwing-proof-v2` ZIP (`newweb/src/support-case.mjs:6`). Hand-over: the operator
+sends the ZIP, the originals and the receipt by their own channel. Verify: the reviewer's browser runs the native
+check in the worker, cross-checks it with the JS reader, then applies the reviewer's own trust list.
 
-An earlier idea for an S3 Object Lock archive with Lambda validation, KMS Ed25519 signing and Athena queries
-([decision 17](DECISIONS.md)) was not built and is not part of the registry. If KMS signing is ever proposed, a real
-KMS signature over the exact receipt v1 message must first pass the existing verifiers.
+**Trust boundaries.** (1) The device that holds a file is trusted only for that file's bytes, not for its history.
+(2) A key that arrives with the files is data, not identity; only a key the reviewer confirmed is trusted.
+(3) The static host is trusted to serve code, never to see evidence. (4) Optional servers are witnesses of
+commitments, never judges of a verdict (`aws:AD-14`).
 
-## Readiness and trust boundaries
+## Invariants
 
-- Current free public static pages do not promise an unlimited free cloud backend. No billing, email, payment, or
-  cloud account action is part of this design.
-- The signing private key is not persisted by the sandbox browser: its generated key is ephemeral and lost when its
-  worker is terminated. A downloaded log/receipt after the fact is not an independent witness.
-- Key theft permits forged future receipts. It does not invalidate receipts already held by an independent witness,
-  unless that witness copy is also replaced. The local tools have no built-in certificate registry, identity binding,
-  revocation service, or trusted timestamp; the optional registry adds key enrollment and compromise reporting but
-  is not deployed and does not certify company identity. Key rotation/revocation therefore needs an external operator process and a trusted
-  key history; a verifier must not infer identity from a key supplied alongside the log.
-- Receipts do not include a flight identifier, so two flights sealed with one key can be confused operationally.
-  A signed count/head mismatch can indicate a rewrite or receipts from another flight.
-- No human customer validation or outreach has occurred. Proposed browser sandbox examples are synthetic; keep
-  their events separate from real-user analytics.
+### AD-1 — One engine owns format and verdicts [ADOPTED]
+- **Binds:** `src/`, `wasm/`, `newweb/`, `docs/verifier.js`, `tools/fseal_py.py`
+- **Prevents:** a browser, CLI or Python path reaching a different verdict for the same bytes.
+- **Rule:** FLTSEAL1 (`src/fseal.h:34`-`36`) and receipt v1 (`"fseal-receipt v1"`, `src/fseal.cpp:281`) change only
+  through the C++ core and all three readers together. The console calls the Wasm build of the core
+  (`newweb/src/main.jsx:7`); the JS reader is a cross-check, and any disagreement it checks is an error, never a
+  choice of the nicer answer (`newweb/src/main.jsx:669`, `newweb/src/main.jsx:680`; the verdict comparison runs only
+  when the engine checked signatures). UI-only work never touches the format,
+  the core or `docs/verifier.js` verdicts.
 
+### AD-2 — Evidence bytes never leave the device [ADOPTED]
+- **Binds:** console, workers, static hosting, every server
+- **Prevents:** a convenience feature that uploads files, keys or names, and a host that could see them.
+- **Rule:** hashing and checking run in the user's browser or CLI. On Vercel the console ships with CSP
+  `connect-src 'self'` (`vercel.json:23`); the HTTP adapter sets its own, narrower header
+  (`tools/http_server.py:43`), and the console's `<meta>` CSP is the floor on every host; the cloud-sync provider stays unconfigured unless built with its env
+  (`newweb/src/main.jsx:41`); the registry UI exists only when built with an HTTPS `VITE_REGISTRY_URL`
+  (`newweb/vite.config.js:12`, `newweb/vite.config.js:19`). No telemetry carries keys, payloads or paths.
 
-## Static deployment preparation
+### AD-3 — A receipt exists only for bytes on disk [ADOPTED]
+- **Binds:** `fseal append`, Wasm sealing, any future live sealer
+- **Prevents:** a signed receipt covering records a crash then loses.
+- **Rule:** sign only after `Writer::sync()` returns (`src/fseal.cpp:261`, ordering at `src/main.cpp:100`-`103`).
+  Recovery trims only a torn final record and reports anything else as evidence (`src/fseal.h:56`-`58`).
 
-`amplify.yml`, `customHttp.yml`, and `python3 tools/package_static.py` prepare the same `/flightseal/` paths for
-AWS Amplify static hosting. The package command was locally checked against every public source file by hash.
-No Amplify app/account was created. Deployment and response-header enforcement remain untested on AWS.
-The custom header file specifies CSP, HSTS, nosniff, no framing, and a restrictive permissions policy; the existing
-GitHub Pages deployment only applies HTML CSP and provider-controlled headers. Do not report custom headers as
-active there. The console allows only same-origin resources and local blob media; no external analytics request
-is enabled. See [Amplify header format](https://docs.aws.amazon.com/amplify/latest/userguide/custom-header-YAML-format.html).
+### AD-4 — Verdicts are strict and only ever lowered [ADOPTED]
+- **Binds:** CLI exit codes, `docs/verifier.js`, console result screens, registry overlay
+- **Prevents:** a forged receipt making an honest log look tampered, or any extra signal promoting a result.
+- **Rule:** a receipt not validly signed by the trusted key gives UNVERIFIED, not TAMPERED
+  (`docs/verifier.js:508`). These four words are chain verdicts; the console's case result is a separate layer on
+  top of them. Its "Verified" needs a valid signature, every required file matching, full coverage and an
+  independently confirmed, uncompromised key; anything else reads Incomplete, Files differ or signer unconfirmed.
+  Registry or share-link data can only lower a result (`aws:AD-22`).
 
-The optional full PX4 fixture contains 64,542 converted records, 13 receipts, and 30,294,365 sealed bytes.
-Its source, conversion and output hashes are in `docs/samples/px4-full-provenance.json`. It is loaded only on request;
-the 800-record synthetic example remains the quick default. The included public key authenticates this generated
-demo artifact, not the original flight identity or any pre-sealing history.
+### AD-5 — Keys that travel with files are not trusted [ADOPTED]
+- **Binds:** Verify, Trust, proof bundles, samples
+- **Prevents:** "Verified" from a key the sender chose.
+- **Rule:** trust comes only from the reviewer's own pins, which need an explicit confirmation
+  (`newweb/src/trusted-keys.mjs:133`, lookup at `newweb/src/trusted-keys.mjs:174`). Samples are never pre-trusted.
+  Weak Ed25519 keys are refused before any signature check (`src/fseal.cpp:340`, `docs/verifier.js:399`,
+  `registry/registry/ed25519.py:88`); `tools/fseal_py.py` does not yet do this (open item below).
 
-## Video utility boundary
+### AD-6 — Every browser job is bounded and disposable [ADOPTED]
+- **Binds:** `docs/wasm/client.mjs`, workers, OPFS output
+- **Prevents:** a large or hostile file freezing the tab or leaving stale output.
+- **Rule:** each operation has a byte cap (`docs/wasm/client.mjs:6`-`9`), runs in a fresh worker and has a deadline;
+  stale positive results clear when inputs change; temporary output is recovered or cleared on the next visit.
 
-The browser inspects local playback metadata and reports unknown codecs honestly. Local FFmpeg tools under
-`tools/video/` inspect actual codecs and convert a new H.264/AAC MP4 with input, duration, pixel, output, and timeout
-limits. They expose no server route and are not invoked by the static host. Run untrusted media in the documented
-restricted container. `native/VideoAssetInspector.swift` typechecks against the local macOS SDK; there is no iOS
-app target, App Store package, or verified iOS build in this repository.
+### AD-7 — The static host serves `docs/` as built; generated assets are rebuilt, not edited [ADOPTED]
+- **Binds:** `docs/console/`, `vercel.json`, GitHub Pages, `amplify.yml`
+- **Prevents:** a hand-edited bundle drifting from `newweb/src`, and hosts that disagree on paths or headers.
+- **Rule:** `docs/` is the deploy root (`vercel.json:6`; Amplify copies it under `/flightseal/` with
+  `tools/package_static.py:13`). The console is served at `/flightseal/console/` (`newweb/vite.config.js:37`), and
+  every host must keep that path. `docs/console` changes only through the rebuild command in
+  [AGENTS.md](../AGENTS.md), and any change to cached files bumps the service-worker `VERSION` (`docs/sw.js:4`). Product routes are hash routes parsed by `newweb/src/routes.mjs:1`; old links are mapped
+  there and by `docs/redirect.mjs:1`, never by a second UI. Path routes (`/verify`, `/overview`) exist only on the
+  local HTTP adapter (`tools/http_server.py:23`).
 
-## Enterprise console acceptance (2026-11-14)
+### AD-8 — Copy states only what was measured or checked [ADOPTED]
+- **Binds:** README, handbook, every UI string
+- **Prevents:** marketing filler, invented numbers, and claims a check cannot support.
+- **Rule:** follow the owner UI copy rule in [AGENTS.md](../AGENTS.md): concise domain labels, no taglines, every number
+  evidenced in the repo, limits stated next to results. Automated axe runs are not a screen-reader study.
 
-The console uses Lucide navigation without decorative step numbers and a collapsible text report. Video sync is an
-HTML5 playback aid: it subtracts actual indexed flight timestamps, then applies a manual offset. A generated H.264
-clip was actually decoded and sought across record navigation; metadata and playback were not mocked in the final
-regression. This does not prove physical association or authenticate video capture time.
+### AD-9 — Live routes are smoke-tested after each deploy [PROPOSED]
+- **Binds:** Vercel production, GitHub Pages, CI
+- **Prevents:** a broken deploy, a missing asset or a header regression that local gates cannot see.
+- **Rule:** a live smoke test (modelled on mavframe's `tests/web/smoke_live.mjs`) opens the console at 390 and
+  1440 px, runs Try a sample, checks hashed-asset and Wasm MIME types, the CSP header and that the served asset
+  names match `docs/console/index.html`. It is not a local gate; it runs against a URL.
 
-The native and browser nine-case matrices cover both PX4 sizes, mutations, torn-write/receipt semantics, reversed
-timestamps, malformed uploads, and native custom sealing. A valid reversed timestamp remains an intact chain;
-chronology and receipt completeness are separate evidence. UI responsiveness observations are workload-specific,
-not an uptime/latency guarantee. Pricing/notary panels show an actual local receipt and explicitly unavailable cloud
-services. No private pilot email endpoint or AWS signer is configured.
+## Conventions
 
-## Local direct routes and operational view (2026-11-15)
+| Concern | Convention |
+| --- | --- |
+| Names | HashWing is the product; FlightSeal is the repo, CLI and format. Sidebar: Seal, Verify, Trust, Flight-log tools (decision 25). |
+| Formats | Little-endian integers, SHA-256 hex in lowercase, Ed25519 raw 32-byte keys as 64 hex digits, ISO 8601 times labelled with their clock. |
+| State | Results live in the tab; persistent browser state is per-origin and named in the UI as "this browser only". |
+| Errors | Say what failed and the next step; never a stack trace; verdict words are fixed (INTACT, INCOMPLETE, UNVERIFIED, TAMPERED). |
 
-The same Vite bundle is built into `docs/console/`; `/flightseal/` remains the asset prefix for Pages
-compatibility. The shared local serving process maps only `/`, `/verify`, `/benchmarks` and `/system`
-to the SPA entry. Unknown API routes and missing assets are not HTML fallback candidates. Legacy
-hash routes remain parsed by `newweb/src/routes.mjs`; product navigation uses History API paths and
-listens to popstate/hashchange. Sample and record URL values are allowlisted/numeric; source content,
-paths and keys never enter URLs. Runtime file/result state is held independently in each tab.
+## Open items
 
-```mermaid
-flowchart TB
-  TabA[Tab A: local file and selected view] --> App[React route and domain UI]
-  TabB[Tab B: independent file and selected view] --> App
-  App -->|read selected files locally| Engine[Existing Wasm worker / independent JS index]
-  App -->|bounded same-origin GET| HTTP[Shared HTTP process]
-  HTTP --> Assets[docs/console bundle + samples]
-  HTTP --> Health[healthz / readyz / api/system / Prometheus metrics]
-```
+- **Hosts disagree on headers now.** Vercel (README, `homepageUrl`) and GitHub Pages (still built from `main /docs`)
+  serve the same files; Pages sends no CSP header, and Amplify's `customHttp.yml` differs from `vercel.json` again.
+  Pick one canonical host before the next public link is shared ([audit F-01](AUDIT.md)).
+- **AD-7 is a convention, not a check.** No CI step rebuilds the console and diffs it against `docs/console`.
+- **The Python reader lacks the weak-key refusal** that AD-5 names for the other verifiers.
 
-The system page fetches all four health/operational endpoints with an eight-second deadline and
-explicit refresh; dependency failures stay visible. It rejects unexpected HTML endpoint responses.
-Counters, uptime and latency buckets describe the HTTP process, not the browser engine or signature
-validity. No historical latency chart or synthetic health status is supplied. Prometheus error rate is
-`sum(rate(app_http_requests_total{status_class=~"4xx|5xx"}[5m])) / sum(rate(app_http_requests_total[5m]))`.
-Monitor transfer failures separately with `sum(rate(app_http_transfer_errors_total[5m]))`:
-a download aborted after its headers retains its sent HTTP status, including200, and increments
-this counter. Do not add the two rates as a unique-failure count; some failures appear in both.
-Latency p50/p99 use `histogram_quantile(0.50|0.99, sum by (le) (rate(app_http_request_duration_seconds_bucket[5m])))`;
-low-traffic windows do not establish a useful tail estimate.
+## Deferred
 
-The benchmark page runs the actual C++/Wasm verifier against a bounded included sample (one warm-up,
-three measured sequential runs, no receipts, 60-second deadline). Timings include worker/file costs,
-exclude fetch and are retained only in that tab. They do not measure crash safety, durable ingestion,
-or native throughput. A separate native crash/recovery benchmark was exercised on task-owned
-storage; its workload and platform-specific measurements belong to the verification report, not
-this browser timing panel.
-
-No AWS runtime integration is added by the frontend. The optional receipt registry above is not
-deployed and needs real-AWS validation. Local Space Grotesk
-and JetBrains Mono font assets include their SIL OFL notices under `newweb/public/fonts/`.
-
-
-## Implemented private server mode
-
-Four product routes (`/overview`, `/workbench`, `/reports`, `/settings`) expose actual workflows and stored evidence. Optional server persistence uses SQLite WAL on a private UID10001 volume, opaque durable Beaker sessions and Argon2 accounts. Origin/CSRF/owner checks, quotas and idempotent saves are enforced by the server. No reconnect upload, private signing-key storage or private API caching occurs. Snapshots stay on the same local volume; they are not an independent device backup. See [server workspaces](SERVER_WORKSPACES.md) for contracts, launch, limits and recovery. The AWS receipt registry is a separate, optional service and is not deployed.
+- **Receipts naming their log.** Needs a format change (a log ID in the header and receipt); deferred until a
+  version bump is justified (DECISIONS, known limitation).
+- **Deploying the registry or the HTTP adapter.** Owner keeps both off the public build until a dedicated origin and
+  production auth exist; their contracts are `aws:AD-1`..`aws:AD-24` and [server workspaces](SERVER_WORKSPACES.md).
+- **Dark theme.** The console is light-only by owner standard; a dark palette is not decided.
+- **Trusted timestamps.** Receipt v1 carries no signed time; RFC 3161 or similar is not chosen.
