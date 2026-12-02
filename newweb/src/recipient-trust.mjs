@@ -67,6 +67,16 @@ export function timeFields({ landing = '', landingSigned = false, sealedAt = '',
   ];
 }
 
+/** The Time source result row: where the case's times come from, kept apart from integrity and signer trust. */
+export function timeSource({ proofReport = null, registry = null } = {}) {
+  return ['Seal: device clock', ...(proofReport?.flightEnded ? ['Flight end: operator reported'] : []), ...(registry ? ['Registry acceptance: registry clock'] : []), 'No trusted timestamp'].join(' · ');
+}
+/** Completeness for a proof list without a support case: sealed items delivered, matching or not. */
+export function completenessLine(items = []) {
+  const delivered = items.filter((item) => item.status !== 'missing').length;
+  return `${delivered === items.length ? 'Complete' : 'Incomplete'}: ${delivered} of ${items.length} sealed files delivered`;
+}
+
 const unquote = (text) => String(text || '').split(/\r?\n/).map((line) => line.replace(/^[>\s]+/, '')).join('\n');
 const isoAfter = (label) => (text) => {
   const m = new RegExp(`^${label}:\\s*(\\S+)`, 'm').exec(unquote(text));
