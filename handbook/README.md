@@ -19,6 +19,7 @@ sentences reworded where they pointed at other parts of the old README.
 ## Evidence
 - [Benchmark results](results.md) and the raw runs in [docs/bench/](../docs/bench/README.md).
 - [Tests](tests.md), the [security review](security-review.md) and the [2026-12-02 live audit](AUDIT.md).
+- [Hosting migration](HOSTING_MIGRATION.md): GitHub Pages to Vercel, the browser data a switch leaves behind, rollback.
 - Dated verification notes: [2026-11-15 checks and limits](../docs/verification/release-2026-11-15.md),
   [runtime verification](../docs/verification/runtime.md).
 

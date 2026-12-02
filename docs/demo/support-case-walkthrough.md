@@ -28,7 +28,7 @@ window) as the recipient.
 3. **Import (15 s).** Choose `HW-TRIAL-001.hashwing.zip` as the proof bundle. As originals, choose `flight.tlog`
    and the **reviewer** copy `docs/trial/hw-trial-001/reviewer/inspection-note.txt`, which has the same name but
    different bytes. Press **Check files**.
-4. **Explain (40 s).** Three separate results:
+4. **Explain (40 s).** Four separate results:
    - **Case completeness: Incomplete, 1 of 3.** The flight export is delivered and matches item 1. The operator note
      is a delivered copy that differs from item 2: request the exact sealed copy. The debug log was unavailable
      when sealed, with the operator's reason. That is different from a file that was sealed and then not sent,
@@ -39,9 +39,9 @@ window) as the recipient.
      through a channel they already know, so the headline stays short of Verified. The key inside a bundle is never
      trusted automatically.
 
-   The times are labelled by source. The flight end and the build and behavior notes are operator reported, the
-   seal time is the sender's device clock, and the registry time reads "Not registered" because no registry was
-   checked.
+   - **Time source: Seal: device clock · No trusted timestamp.** The times are labelled by source. Under Details,
+     the flight end and the build and behavior notes are operator reported, the seal time is the sender's device
+     clock, and the registry time reads "Not registered" because no registry was checked.
 
 ## Where the verification happens
 

@@ -10,7 +10,7 @@ Download [flight.tlog](https://flightseal.vercel.app/flightseal/trial/hw-trial-0
 
 ## Reviewer card
 
-Send this section alone, with the delivered files and [HashWing link](https://flightseal.vercel.app/flightseal/console/#/app/protect):
+Send this section alone, with the delivered files and [HashWing link](https://flightseal.vercel.app/flightseal/console/#/app/verify?trial=hw-trial-001):
 
 > Review the delivered evidence for case HW-TRIAL-001. Use HashWing Verify with the proof bundle and delivered evidence. Report which copies you can rely on for byte consistency, what you need the sender to resend, and how you confirmed the signer, if you could. Explain what the reported flight-end and seal times establish. Finish without help if you can.
 

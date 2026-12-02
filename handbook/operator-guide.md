@@ -66,7 +66,7 @@ cannot change is the receipts someone else already holds.
 
 ## Interactive security console
 
-**[Open the sandbox](https://anirudh763.github.io/flightseal/console/)** to check an included 800-record synthetic
+**[Open the sandbox](https://flightseal.vercel.app/flightseal/console/)** to check an included 800-record synthetic
 log immediately. Change a copy with a payload byte flip, middle-record deletion, or tail truncation; inspect the
 first failure and its record, then download a text or JSON summary. No account or upload is needed.
 
@@ -116,7 +116,7 @@ collection, or email waitlist is active.
 
 ## Check a log in your browser
 
-**[Open HashWing](https://anirudh763.github.io/flightseal/)**: choose a sealed log and optionally its receipts and
+**[Open HashWing](https://flightseal.vercel.app/flightseal/)**: choose a sealed log and optionally its receipts and
 an independently trusted public key. The canonical light console runs the C++/OpenSSL verifier locally in a worker;
 files are not uploaded unless you choose Save in self-hosted server mode. Seal, Verify and Trust are the sidebar; Flight-log samples, Inspect MAVLink and Benchmarks are under Flight-log tools; Records and Receipts are tabs of a Verify result; each has an address.
 After a successful online visit, the console and small examples can reload offline. The full PX4 download is opt-in.

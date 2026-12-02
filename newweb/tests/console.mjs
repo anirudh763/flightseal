@@ -157,7 +157,7 @@ try {
     assert.equal(runtimeErrors.length, 0, runtimeErrors.join('\n'));
   });
 
-  await check('Try a sample: one click from home opens the support-case sample with its three results above the fold', async () => {
+  await check('Try a sample: one click from home opens the support-case sample with its four results above the fold', async () => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto(url); await page.waitForSelector('#page-landing');
     await page.getByRole('link', { name: 'Try a sample' }).click();
@@ -175,12 +175,13 @@ try {
       };
     });
     assert.equal(view.headline, 'Files differ');
-    assert.deepEqual(view.lines.map(([label]) => label), ['Case completeness', 'File integrity', 'Signer trust'], 'exactly the three result lines');
+    assert.deepEqual(view.lines.map(([label]) => label), ['Case completeness', 'File integrity', 'Signer trust', 'Time source'], 'exactly the four result lines');
     assert.match(view.lines[0][1], /^Incomplete: 1 of 3/);
     assert.match(view.lines[1][1], /1 match · 1 differs/);
     assert.match(view.lines[2][1], /isn't in your trusted list/, 'the sample signer is never trusted');
+    assert.match(view.lines[3][1], /^Seal: device clock/);
     assert.equal(view.roles, 3, 'one next-request line per artifact');
-    assert.equal(view.linesInView && view.rolesInView, true, 'the three lines and every per-artifact line sit above the fold at 1440x900');
+    assert.equal(view.linesInView && view.rolesInView, true, 'the four lines and every per-artifact line sit above the fold at 1440x900');
     assert.equal(view.openPanels, 0, 'no other panel is open');
     const rail = page.locator('#primary-nav');
     assert.deepEqual(await rail.locator('a:visible').allTextContents(), ['Seal', 'Verify', 'Trust'], 'three primary items');

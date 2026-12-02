@@ -9,7 +9,8 @@ Ed25519-signed receipts for a second party to keep; it does not prove the data w
 **Names.** HashWing is the product and its web console. FlightSeal is this repository, the `fseal` command-line tool
 and the `FLTSEAL1` file format.
 
-**Live demo:** [anirudh763.github.io/flightseal](https://anirudh763.github.io/flightseal/) (static and browser-only).
+**Live demo:** [flightseal.vercel.app](https://flightseal.vercel.app/flightseal/console/) (static and browser-only). The older
+GitHub Pages copy still runs; see [HOSTING_MIGRATION.md](HOSTING_MIGRATION.md).
 
 **Run it locally** with Node.js (checked with Node 24); this serves the committed console build:
 

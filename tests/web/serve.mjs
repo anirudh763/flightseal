@@ -10,6 +10,7 @@ const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", "
 
 export function serve(port = 0, prefix = "") {
   if (prefix && !/^\/[a-z0-9-]+$/.test(prefix)) throw new Error("Invalid static path prefix");
+  if (!port) port = Number(process.env.HW_TEST_PORT || 0); // pin the otherwise random port, e.g. to a local port range
   const server = createServer(async (req, res) => {
     let path;
     try { path = decodeURIComponent(new URL(req.url, "http://x").pathname); }
