@@ -148,7 +148,7 @@ format, the C++ core or `docs/verifier.js` verdicts (AD-1). Non-goals: dark them
 | --- | --- | --- | --- |
 | 1 | Add `tests/web/smoke_live.mjs` (not a local gate; base URL from an env var): asset names match `docs/console/index.html`, Wasm MIME, CSP header, Try a sample at 390 and 1440 with no console errors, and the console and sample load offline once the service worker controls the page. | AD-9, C-3 | Run against the Pages URL: the CSP-header check fails today. |
 | 2 | CI step that rebuilds the console and diffs it against `docs/console`. (A weak-key refusal in `tools/fseal_py.py` was proposed here, but the Python tools verify no signatures: they hand every signature check to `fseal verify`, which already refuses weak keys. Nothing to add.) | AD-5, AD-7, C-3 | The diff step fails on a hand-edited bundle. |
-| 3 | Move "What are you sealing?" above the files list on Seal. | AD-8, C-1 | Browser test: the radio group precedes the Seal button in DOM and Tab order. |
+| 3 | Put "What are you sealing?" directly above the Seal button in both modes, below the files and case details, as decision 25 ([DECISIONS.md:175](DECISIONS.md), from #78: "Seal opens on files, case details and the proof ZIP, with Small file as an option below."). | AD-8, C-1 | Browser test: the radio group precedes the Seal button in DOM and Tab order, and arrow keys keep focus on the chosen radio. |
 | 4 | Changed-copy wording: when names are off, say "1 file doesn't match any sealed fingerprint" rather than "missing", or default names on for proof ZIPs (owner choice; names are signed and visible to the reviewer). | AD-4, AD-8, C-2 | `support-case`/manifest unit test with one edited original. |
 | 5 | Offline readiness indicator on Seal and Verify: "Preparing offline use…" while the first precache runs, then "Ready offline", from the same state Help already shows. | AD-6, AD-9, C-4 | Browser test: on a fresh profile the indicator reads "preparing" before the service worker controls the page and "ready" after. |
 | 6 | Link and route fixes: profile "limits" link to `#/app/guide`; not-found action to Home; map `px4-intact` to `px4`; drop `?record=0` from nav; do not mount the System page's fetches before the redirect. | AD-7, C-5, C-7 | `tests/web/redirect.test.mjs` and `newweb/tests/nav-rules.mjs` cases for each URL. |
@@ -165,3 +165,33 @@ README links to it. GitHub Pages cannot send custom headers. The exact options:
 (c) keep Pages as it is and record in writing that its copy can be framed and has only the `<meta>` CSP.
 With (a) or (b), also add `Permissions-Policy` to `vercel.json` to match `customHttp.yml`, and update AGENTS.md and
 [architecture and readiness](architecture-readiness.md).
+
+## Council second pass (fix/console-usable)
+
+The same four personas re-walked a local build of this branch (390 and 1440 px), backed by `newweb/tests/usable.mjs`
+(15 checks; 12 failed before the fixes). No page errors.
+
+- **Priya (C-1, C-6, C-8).** "What are you sealing?" now sits directly above the Seal button, and Seal is
+  disabled with the size message as soon as a file over 45 MiB is chosen for Small file. It stays below the files
+  because of decision 25 (`handbook/DECISIONS.md:175`). The support-case sample no longer shows the internal
+  file name or a second "Try a sample" link. Still open: the PX4 sample keeps its "Try a sample" link, and the empty
+  result rows in F-06 are not changed.
+- **Marco (C-2, C-4, C-7).** Seal and Verify show "Not ready offline yet" until the service worker holds the offline
+  copy, then "Ready offline"; both link to Help. Nav links no longer carry `?record=0`. Without file names, a changed
+  copy now reads "1 missing or changed" rather than "1 missing". File names are still not on by default; that is the
+  owner's choice.
+- **Sam (C-5).** The profile limits link opens Help, not-found offers "Go to Home", and old `?sample=px4-intact` links land on
+  the PX4 sample. Keyboard order and the skip link still work at 320 px with reduced motion. The VoiceOver pass
+  (C-9) is still an owner task.
+- **Lee (C-3, C-7).** `#/app/system` redirects without its four requests. CI now fails if `docs/console` differs
+  from a fresh build. `tests/web/smoke_live.mjs` covers a deploy: Vercel passes 5 of 5; Pages fails only the CSP-header
+  check until the owner chooses a host.
+
+Where the shipped fix differs from the plan rows above:
+- Row 3: first planned as "above the files list"; amended above to match decision 25 (`handbook/DECISIONS.md:175`, #78: "Seal opens on files, case details and the proof ZIP, with Small file as an option below.").
+- Row 4: the wording is "N missing or changed", not "doesn't match any sealed fingerprint". File names are still
+  not on by default.
+- Row 5: the waiting state reads "Not ready offline yet", not "Preparing offline use…". It is shown from the same
+  state Help uses, which cannot tell "preparing" from "blocked".
+- Row 7: the wording checks live in `newweb/tests/usable.mjs`, not a new `tests/web/copy.test.mjs`.
+- F-11: old `#/help` links still open Trust; not fixed here.

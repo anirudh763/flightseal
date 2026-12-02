@@ -156,7 +156,8 @@ commitments, never judges of a verdict (`aws:AD-14`).
 - **Rule:** `docs/` is the deploy root (`vercel.json:6`; Amplify copies it under `/flightseal/` with
   `tools/package_static.py:13`). The console is served at `/flightseal/console/` (`newweb/vite.config.js:37`), and
   every host must keep that path. `docs/console` changes only through the rebuild command in
-  [AGENTS.md](../AGENTS.md), and any change to cached files bumps the service-worker `VERSION` (`docs/sw.js:4`). Product routes are hash routes parsed by `newweb/src/routes.mjs:1`; old links are mapped
+  [AGENTS.md](../AGENTS.md), and CI enforces it: the `wasm-console` job rebuilds the console and fails if it differs
+  from the committed `docs/console` (`.github/workflows/ci.yml:139`), and any change to cached files bumps the service-worker `VERSION` (`docs/sw.js:4`). Product routes are hash routes parsed by `newweb/src/routes.mjs:1`; old links are mapped
   there and by `docs/redirect.mjs:1`, never by a second UI. Path routes (`/verify`, `/overview`) exist only on the
   local HTTP adapter (`tools/http_server.py:23`).
 
@@ -188,7 +189,6 @@ commitments, never judges of a verdict (`aws:AD-14`).
 - **Hosts disagree on headers now.** Vercel (README, `homepageUrl`) and GitHub Pages (still built from `main /docs`)
   serve the same files; Pages sends no CSP header, and Amplify's `customHttp.yml` differs from `vercel.json` again.
   Pick one canonical host before the next public link is shared ([audit F-01](AUDIT.md)).
-- **AD-7 is a convention, not a check.** No CI step rebuilds the console and diffs it against `docs/console`.
 - **Native cross-check for proof-ZIP and sealed-list verification.** These verdicts come only from `docs/manifest.mjs`;
   decide whether the Wasm core should confirm them as it does for flight logs.
 - **Browser storage can be evicted.** Nothing calls `navigator.storage.persist()`, so a browser such as Safari can

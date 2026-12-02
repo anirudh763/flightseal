@@ -160,6 +160,13 @@ test('verdict: every row of the table, in order, with its exact words and one ne
   assert.equal(countsLine([m('match'), m('match'), m('bytes-differ'), m('missing')], []), '2 match · 1 differs · 1 missing · 0 not in the list');
 });
 
+test('countsLine: an unnamed item with no match while other chosen files are unmatched reads "missing or changed", not "missing"', () => {
+  // Audit F-05: a delivered but edited copy of a file sealed without its name must not be counted as missing.
+  assert.equal(countsLine([m('match'), m('missing')], [m('not-in-manifest')]), '1 match · 0 differ · 1 missing or changed · 1 not in the list');
+  assert.equal(countsLine([m('match'), { status: 'missing', name: 'a.bin' }], [m('not-in-manifest')]), '1 match · 0 differ · 1 missing · 1 not in the list');
+  assert.equal(countsLine([m('missing'), { status: 'missing', name: 'a.bin' }], [m('not-in-manifest')]), '0 match · 0 differ · 1 missing · 1 missing or changed · 1 not in the list');
+});
+
 test('pairFiles: by name, so a renamed byte-identical file reads Missing plus Not in the list; unnamed items by digest; ambiguity stops', () => {
   const H = (c) => c.repeat(64);
   const list = { items: [{ id: 1, name: 'a.bin', bytes: 3, sha256: H('a'), note: '' }, { id: 2, name: '', bytes: 4, sha256: H('b'), note: '' }, { id: 3, name: 'c.bin', bytes: 5, sha256: H('c'), note: '' }] };

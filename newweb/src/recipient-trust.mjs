@@ -196,7 +196,11 @@ export const offersOriginal = (result) => !!result && !['compromised', 'not-veri
 /** "12 match · 1 differs · 1 missing · 0 not in the list" */
 export function countsLine(items = [], extras = []) {
   const n = (s) => items.filter((item) => item.status === s).length;
-  return `${n('match')} match · ${n('bytes-differ')} ${n('bytes-differ') === 1 ? 'differs' : 'differ'} · ${n('missing')} missing · ${extras.length} not in the list`;
+  // An item sealed without a name pairs only by digest, so with unmatched chosen files it may be a changed copy (AC-55).
+  const unsure = extras.length ? items.filter((item) => item.status === 'missing' && (!item.name || item.ambiguous)).length : 0;
+  const missing = n('missing') - unsure;
+  const missingPart = unsure ? `${missing ? `${missing} missing · ` : ''}${unsure} missing or changed` : `${missing} missing`;
+  return `${n('match')} match · ${n('bytes-differ')} ${n('bytes-differ') === 1 ? 'differs' : 'differ'} · ${missingPart} · ${extras.length} not in the list`;
 }
 
 /**
