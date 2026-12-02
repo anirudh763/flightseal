@@ -2,7 +2,7 @@
 
 HashWing lets a drone operator seal flight logs and case files on their own device, so that a reviewer, such as an
 insurer or investigator, can check in their own browser which files are complete, unchanged and signed by a known key.
-HashWing is the product; FlightSeal is this repository, its `fseal` command-line tool (CLI) and its file format.
+HashWing is the product; FlightSeal is this repository, its `fseal` command-line tool (CLI) and file format.
 
 ![ci](https://github.com/anirudh763/flightseal/actions/workflows/ci.yml/badge.svg)
 
@@ -12,17 +12,15 @@ HashWing is the product; FlightSeal is this repository, its `fseal` command-line
 
 ## The problem
 
-After an unexpected landing or a damage claim, an operator sends flight logs and inspection notes to someone who was
-not there. The reviewer cannot tell whether a file is the one written on the day or a later export, re-save or edit.
-Today the usual answer is trust in the sender, or a hash taken after the fact, which says nothing about earlier
-changes. When a copy differs, nobody can say which file to ask for.
+After an unexpected landing or a damage claim, an operator sends flight logs and notes to a reviewer who was not
+there, and who cannot tell a file written on the day from a later export, re-save or edit. When a copy differs,
+nobody can say which file to ask for.
 
 ## The idea
 
-Seal the files when they are produced, and give the reviewer something the sender cannot quietly rewrite later. A
-flight log becomes a hash chain, and short signed receipts over it are kept by someone else. A set of files becomes
-a signed list of SHA-256 fingerprints packed into a proof ZIP. Hashing stays on the device because the files are
-often large or confidential, and because a check that needs an upload asks the reviewer to trust the uploader.
+Seal the files when they are produced, so the sender cannot quietly rewrite them later. A flight log becomes a
+hash chain, with short signed receipts kept by someone else. A set of files becomes
+a signed list of SHA-256 fingerprints in a proof ZIP.
 
 ## How it works
 
@@ -30,50 +28,57 @@ often large or confidential, and because a check that needs an upload asks the r
 flowchart LR
   A["Operator seals on their device"] --> B["Proof ZIP and receipt"]
   A --> C["Original files"]
-  B --> D["Operator's own channel: email, drive, courier"]
+  B --> D["Operator's own channel"]
   C --> D
   D --> E["Reviewer verifies on their device"]
   E --> F["Case completeness"]
   E --> G["File integrity"]
   E --> H["Signer trust"]
+  E --> I["Time source"]
 ```
 
-1. The operator adds files on Seal, fills in the case details and downloads a proof ZIP; nothing is uploaded.
-2. The proof ZIP and the originals travel by the operator's own channel; HashWing does not carry them.
-3. The reviewer chooses the proof ZIP on Verify and adds the originals; hashing runs in their browser.
-4. Case completeness says which expected files arrived, File integrity which match their fingerprints, and Signer
-   trust whether the reviewer confirmed the signing key through a channel they already know.
+1. The operator seals files on their device; nothing is uploaded.
+2. The proof ZIP and originals travel by the operator's own channel.
+3. The reviewer adds both on Verify; hashing runs in their browser.
+4. Verify shows four separate rows. Case completeness (Completeness for a plain file list) says which expected
+   files arrived; File integrity, which match their fingerprints; Signer trust, whether the reviewer confirmed the
+   key through a channel they already know; Time source, where the times came from. The sender's device clock is
+   the only time source, so the row reads `Seal: device clock`, adds `Flight end: operator reported` when entered,
+   and always ends `No trusted timestamp`.
 
 ## Try it
 
-With Node.js 24, from the repository root:
+1. **Packaged trial.** [HW-TRIAL-001](docs/trial/hw-trial-001/README.md) is a small synthetic case with operator
+   and reviewer cards and a [trial link](https://flightseal.vercel.app/flightseal/console/#/app/verify?trial=hw-trial-001).
+   Its discrepancy run reads Files differ: Incomplete, 1 of 3; 1 match, 1 differs; signer not confirmed;
+   `Seal: device clock · No trusted timestamp` ([walkthrough](docs/demo/support-case-walkthrough.md)).
+2. **Native quickstart.** With CMake, a C++17 compiler and OpenSSL:
 
-```sh
-node tests/web/serve.mjs 4173 /flightseal
-```
+   ```sh
+   cmake -S . -B build && cmake --build build -j && ctest --test-dir build
+   build/fseal keygen drone.pem
+   ```
 
-Open `http://127.0.0.1:4173/flightseal/console/` and press **Try a sample**. The synthetic support case
-[HW-TRIAL-001](docs/trial/hw-trial-001/README.md) reads Files differ: one of three expected files delivered and
-matching, one copy changed, and the signer not yet trusted.
-The [90-second walkthrough](docs/demo/support-case-walkthrough.md) explains each result. CLI steps are in the [operator guide](handbook/operator-guide.md#quick-start).
+   To seal and verify your own PX4 log, see the [operator guide](handbook/operator-guide.md#quick-start).
+3. **Benchmark.** The [commit-pinned run](docs/bench/2026-11-28-linux-ci-80ab5ff/summary.md) keeps its commands,
+   environment and data provenance beside it.
 
 ## Evidence
 
-- [363,732 records/s](docs/bench/2026-11-28-linux-ci-80ab5ff/summary.md) sealed on a GitHub Linux runner (speed, not
-  a durability proof).
-- [93 ms](docs/bench/2026-11-28-linux-ci-80ab5ff/summary.md) to verify a recorded PX4 flight, with its receipts and
-  trusted key (PX4 is an open-source drone autopilot).
+- Native CLI, median of 5 trials on a 4-core GitHub Linux runner at commit 80ab5ff, not browser timings:
+  [363,732 records/s](docs/bench/2026-11-28-linux-ci-80ab5ff/summary.md) sealed (speed, not durability), and
+  [93.2 ms](docs/bench/2026-11-28-linux-ci-80ab5ff/summary.md) for `fseal verify` of a recorded 64,542-record PX4
+  flight with its receipts and trusted key (PX4 is an open-source drone autopilot).
 - [25 forced kills](tests/test_fseal.cpp) in the middle of writing, with no acknowledged record lost.
 
 ## Design decisions
 
-- Chose receipts kept by a second party over a hash chain alone, because whoever holds a file can rebuild its chain
-  after an edit; the cost is that protection depends on someone else keeping the receipts.
-- Chose hashing in the browser over a hosted checking service, because reviewers should not have to upload
-  confidential files; the cost is that large files are limited by the reviewer's device.
-- Chose to report a signing key that arrived inside the ZIP as "not confirmed" over trusting it automatically,
-  because a key that travels with the files proves only that they match each other; the cost is an extra
-  confirmation step before anything reads Verified.
+- Receipts kept by a second party over a hash chain alone, because whoever holds a file can rebuild its chain
+  after an edit; the cost is depending on someone else to keep the receipts.
+- Hashing in the browser over a hosted service, so reviewers never upload confidential files; the cost is that
+  large files are limited by the reviewer's device.
+- A key that arrived inside the ZIP reads "not confirmed" rather than trusted, because it proves only that the
+  files match each other; the cost is an extra confirmation step before anything reads Verified.
 
 More are in [DECISIONS.md](handbook/DECISIONS.md).
 
@@ -88,9 +93,9 @@ More are in [DECISIONS.md](handbook/DECISIONS.md).
 
 ## What I would build next and what I would measure first
 
-Next, I would run the [HW-TRIAL-001 handoff trial](docs/trial/hw-trial-001/README.md) with real operators and
-reviewers, then make receipts name their log. First I would measure whether an uncoached reviewer identifies all
-three file states and asks for the right copy, and how long each side takes compared with their current handoff.
+Next, I would run the HW-TRIAL-001 trial with real operators and reviewers, then make receipts name their log.
+First I would measure whether an uncoached reviewer identifies all three file states and asks for the right copy,
+and how long each side takes compared with their current handoff.
 
 ## How this was built
 
