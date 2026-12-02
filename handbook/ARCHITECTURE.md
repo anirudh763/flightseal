@@ -138,7 +138,9 @@ commitments, never judges of a verdict (`aws:AD-14`).
   (enforced at `newweb/src/trusted-keys.mjs:140` and `newweb/src/trusted-keys.mjs:154`, lookup at
   `newweb/src/trusted-keys.mjs:174`). Samples are never pre-trusted.
   Weak Ed25519 keys are refused before any signature check (`src/fseal.cpp:340`, `docs/verifier.js:399`,
-  `registry/registry/ed25519.py:88`); `tools/fseal_py.py` does not yet do this (open item below).
+  `registry/registry/ed25519.py:88`). The Python tools check chains only and send every signature check to
+  `fseal verify` (`tools/manifest.py:131`, `tools/raw_file.py:5`); a Python signature check, if one is ever added,
+  must refuse the same keys.
 
 ### AD-6 — Engine jobs are bounded; every browser job is disposable [ADOPTED]
 - **Binds:** `docs/wasm/client.mjs`, workers, OPFS output
@@ -187,7 +189,6 @@ commitments, never judges of a verdict (`aws:AD-14`).
   serve the same files; Pages sends no CSP header, and Amplify's `customHttp.yml` differs from `vercel.json` again.
   Pick one canonical host before the next public link is shared ([audit F-01](AUDIT.md)).
 - **AD-7 is a convention, not a check.** No CI step rebuilds the console and diffs it against `docs/console`.
-- **The Python reader lacks the weak-key refusal** that AD-5 names for the other verifiers.
 - **Native cross-check for proof-ZIP and sealed-list verification.** These verdicts come only from `docs/manifest.mjs`;
   decide whether the Wasm core should confirm them as it does for flight logs.
 - **Browser storage can be evicted.** Nothing calls `navigator.storage.persist()`, so a browser such as Safari can
