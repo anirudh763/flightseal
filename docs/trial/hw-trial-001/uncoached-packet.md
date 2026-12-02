@@ -16,6 +16,10 @@ Links in both cards point at <https://flightseal.vercel.app/flightseal/>. Give t
 discrepancy run and would give the answer away. Each role uses a fresh browser profile. The trial link works only once
 this change is deployed; check that **Try a sample** is absent before the session.
 
+The trial link hides the sample but cannot lock it: a participant who edits the address to remove `?trial=…` in a new
+tab can still reach it. So hand the reviewer only the trial link, never the plain console address, and stay out of the
+room as the protocol plans. Note in `notes` if a participant reports seeing the sample.
+
 ## Before the session (technical validation, not participant data)
 
 - `node newweb/tests/trial-check.mjs` (after `npm --prefix newweb run build`) seals these files by the operator card

@@ -55,18 +55,17 @@ Signing private keys are not kept in browser storage: the console holds a loaded
 only (`newweb/src/main.jsx:261`, `useState(null)`; an imported key reads "Imported for this tab only") and offers a
 `.pem` download (`newweb/src/signing-keys.mjs`). A sender's key moves with that file, on either origin.
 
-## The duplicate Vercel project "wt"
+## The Vercel project "wt": not HashWing's
 
-The coordinator reports a second Vercel project named `wt` alongside the `flightseal` project. The repository holds
-no evidence of it: no `.vercel/` folder is committed (`.gitignore`, `.vercelignore`), and no file names it. A likely
-cause, not confirmed: Vercel names a new project after the folder it is linked from, and the agent worktrees are
-folders named `wt`. Owner to confirm in the Vercel dashboard:
+HashWing deploys through the Vercel project `flightseal` (`vercel.com/ani-ee0e/flightseal`): that is the project
+whose deployment check appears on HashWing pull requests, for example #81. A second project, `wt`
+(`vercel.com/ani-ee0e/wt`), is linked by the Vercel Git integration to a different repository: on 2026-12-02 a
+read-only check found it posting deployment checks on `talkback-triage-pilot` pull requests, not on HashWing's. No
+file in this repository names it, and no `.vercel/` folder is committed (`.gitignore`, `.vercelignore`).
 
-- whether `wt` has a production domain or is serving anything;
-- which Git repository and branch it deploys, if any;
-- whether any link, share card or receipt has used its `*.vercel.app` address.
-
-It was not touched by this change. If it serves nothing anyone uses, deleting it is an owner step.
+For HashWing it is a stray project linked to another repository. Nothing here depends on it, so moving off GitHub
+Pages needs no step involving it. Whether to keep, rename or remove it is an owner decision in the Vercel dashboard,
+and it belongs to that other repository's hosting. This change did not touch it.
 
 ## Migration steps (owner)
 
@@ -76,7 +75,7 @@ It was not touched by this change. If it serves nothing anyone uses, deleting it
 3. Registry (only when a registry-enabled build goes live): add `https://flightseal.vercel.app` to the HTTP API's
    `corsOrigins` (`cdk deploy -c corsOrigins=…`) and the Lambda's `CORS_ORIGINS`, then update the default in
    `infra/lib/stack.ts:84`, its test and `docs/aws/ARCHITECTURE_AWS.md:277` in one change.
-4. Decide the fate of `wt` (above).
+4. No step for `wt`: it is not HashWing's project (above).
 5. After a notice period, optionally replace the Pages copy with a page linking to Vercel. Do not turn Pages off while
    receipts in circulation still carry Pages check links.
 
