@@ -40,18 +40,19 @@ flowchart LR
 1. The operator seals files on their device; nothing is uploaded.
 2. The proof ZIP and originals travel by the operator's own channel.
 3. The reviewer adds both on Verify; hashing runs in their browser.
-4. Verify shows four separate rows. Case completeness (Completeness for a plain file list) says which expected
+4. Verify shows four rows. Case completeness (Completeness for a plain file list) says which expected
    files arrived; File integrity, which match their fingerprints; Signer trust, whether the reviewer confirmed the
-   key through a channel they already know; Time source, where the times came from. The sender's device clock is
-   the only time source, so the row reads `Seal: device clock`, adds `Flight end: operator reported` when entered,
-   and always ends `No trusted timestamp`.
+   key through a known channel; Time source, where the times came from. The seal time comes from the sender's
+   device clock. When that clock is the only time source, there is no trusted timestamp, and the row says
+   `No trusted timestamp`.
 
 ## Try it
 
 1. **Packaged trial.** [HW-TRIAL-001](docs/trial/hw-trial-001/README.md) is a small synthetic case with operator
-   and reviewer cards and a [trial link](https://flightseal.vercel.app/flightseal/console/#/app/verify?trial=hw-trial-001).
-   Its discrepancy run reads Files differ: Incomplete, 1 of 3; 1 match, 1 differs; signer not confirmed;
-   `Seal: device clock · No trusted timestamp` ([walkthrough](docs/demo/support-case-walkthrough.md)).
+   and reviewer cards, and a [trial link](https://flightseal.vercel.app/flightseal/console/#/app/verify?trial=hw-trial-001).
+   Its uncoached discrepancy run reads Incomplete, 2 of 3; 1 match · 1 differs · 1 missing; signer not confirmed;
+   `Seal: device clock · Flight end: operator reported · No trusted timestamp`. The console's Try a sample
+   is a packaged variant ([walkthrough](docs/demo/support-case-walkthrough.md)).
 2. **Native quickstart.** With CMake, a C++17 compiler and OpenSSL:
 
    ```sh
@@ -61,11 +62,11 @@ flowchart LR
 
    To seal and verify your own PX4 log, see the [operator guide](handbook/operator-guide.md#quick-start).
 3. **Benchmark.** The [commit-pinned run](docs/bench/2026-11-28-linux-ci-80ab5ff/summary.md) keeps its commands,
-   environment and data provenance beside it.
+   environment and data provenance.
 
 ## Evidence
 
-- Native CLI, median of 5 trials on a 4-core GitHub Linux runner at commit 80ab5ff, not browser timings:
+- Native build, median of 5 trials on a 4-core GitHub Linux runner at commit 80ab5ff, not browser timings:
   [363,732 records/s](docs/bench/2026-11-28-linux-ci-80ab5ff/summary.md) sealed (speed, not durability), and
   [93.2 ms](docs/bench/2026-11-28-linux-ci-80ab5ff/summary.md) for `fseal verify` of a recorded 64,542-record PX4
   flight with its receipts and trusted key (PX4 is an open-source drone autopilot).
@@ -73,10 +74,10 @@ flowchart LR
 
 ## Design decisions
 
-- Receipts kept by a second party over a hash chain alone, because whoever holds a file can rebuild its chain
-  after an edit; the cost is depending on someone else to keep the receipts.
+- Receipts kept by a second party over a hash chain alone, because a file's holder can rebuild its chain after an
+  edit; the cost is relying on someone else.
 - Hashing in the browser over a hosted service, so reviewers never upload confidential files; the cost is that
-  large files are limited by the reviewer's device.
+  the reviewer's device limits large files.
 - A key that arrived inside the ZIP reads "not confirmed" rather than trusted, because it proves only that the
   files match each other; the cost is an extra confirmation step before anything reads Verified.
 
@@ -95,7 +96,7 @@ More are in [DECISIONS.md](handbook/DECISIONS.md).
 
 Next, I would run the HW-TRIAL-001 trial with real operators and reviewers, then make receipts name their log.
 First I would measure whether an uncoached reviewer identifies all three file states and asks for the right copy,
-and how long each side takes compared with their current handoff.
+and how long each side takes.
 
 ## How this was built
 
