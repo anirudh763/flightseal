@@ -12,13 +12,13 @@ sentences reworded where they pointed at other parts of the old README.
 
 ## How it works
 - [How it works, and what it proves](how-it-works.md): the file format, checks, receipts, recovery and limits.
-- [Architecture](ARCHITECTURE.md), [design decisions](DECISIONS.md) and the [UI design reference](DESIGN.md).
+- [Architecture spine](ARCHITECTURE.md) and [architecture and readiness](architecture-readiness.md), [design decisions](DECISIONS.md) and the [UI design reference](DESIGN.md).
 - [Threat model](THREAT_MODEL.md) and [failure modes](FAILURE_MODES.md).
 - [Comparisons and next steps](comparisons.md).
 
 ## Evidence
 - [Benchmark results](results.md) and the raw runs in [docs/bench/](../docs/bench/README.md).
-- [Tests](tests.md) and the [security review](security-review.md).
+- [Tests](tests.md), the [security review](security-review.md) and the [2026-12-02 live audit](AUDIT.md).
 - Dated verification notes: [2026-11-15 checks and limits](../docs/verification/release-2026-11-15.md),
   [runtime verification](../docs/verification/runtime.md).
 
