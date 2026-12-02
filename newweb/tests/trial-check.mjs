@@ -3,7 +3,7 @@
 // missing, changed and unexpected originals, a damaged proof ZIP and an unconfirmed signer, and asserts that case
 // completeness, file integrity, signer trust and time source are four separate visible rows, without opening Details.
 // Keyboard (Tab/Enter) and axe at 320/768/1440 on the result and the damaged-ZIP states.
-// HW_BROWSER=webkit runs it in Playwright WebKit (a Safari proxy, not Safari). TRIAL_PORT fixes the server port.
+// HW_BROWSER=webkit runs it in Playwright WebKit (a Safari proxy, not Safari). HW_TEST_PORT pins the server port.
 // Run after `npm --prefix newweb run build`.
 import { createRequire } from 'node:module';
 import { mkdirSync, mkdtempSync, writeFileSync, readFileSync, rmSync } from 'node:fs';
@@ -21,7 +21,7 @@ mkdirSync(EVIDENCE, { recursive: true });
 const require = createRequire(join(ROOT, 'package.json'));
 const playwright = require('playwright');
 const AXE = readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8');
-const { server, url: rootUrl } = await serve(Number(process.env.TRIAL_PORT || 0), '/flightseal');
+const { server, url: rootUrl } = await serve(0, '/flightseal');
 const url = `${rootUrl}console/`;
 const dir = mkdtempSync(join(tmpdir(), 'hashwing-trial-'));
 const checks = [];
@@ -35,7 +35,9 @@ const file = (role, name) => ({ name, mimeType: 'application/octet-stream', buff
 const FLIGHT = file('operator', 'flight.tlog'), NOTE = file('operator', 'inspection-note.txt'), INDEX = file('operator', 'evidence-index.csv');
 const REVIEWER_NOTE = file('reviewer', 'inspection-note.txt'); // same name, different bytes
 const UNEXPECTED = { name: 'site-photo.jpg', mimeType: 'image/jpeg', buffer: Buffer.from('synthetic, not part of the sealed list') };
+// A support case reads "Case completeness"; a plain proof list (no case roles) reads "Completeness".
 const ROWS = ['Case completeness', 'File integrity', 'Signer trust', 'Time source'];
+const label = (l) => (l === 'Completeness' ? 'Case completeness' : l);
 
 let browser;
 const contexts = [];
@@ -75,18 +77,20 @@ async function verify(page, zip, delivered) {
   return read(page);
 }
 async function read(page) {
-  return page.evaluate(() => {
+  const r = await page.evaluate(() => {
     const visible = (el) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== 'hidden'; };
     const rows = [...document.querySelectorAll('.manifest-outcome .verdict > .verdict-lines > div')]
       .map((row) => ({ label: row.querySelector('dt').textContent.trim(), value: row.querySelector('dd').textContent.trim(), visible: visible(row) }));
     return {
       headline: document.querySelector('#verdict-heading')?.textContent,
-      rows, row: Object.fromEntries(rows.map((r) => [r.label, r.value])),
+      rows,
       statuses: [...document.querySelectorAll('.manifest-table .status-label')].map((n) => n.textContent),
       roles: [...document.querySelectorAll('.support-status li')].map((n) => n.innerText),
       detailsOpen: [...document.querySelectorAll('.manifest-outcome details')].some((d) => d.open),
     };
   });
+  for (const row of r.rows) row.label = label(row.label);
+  return { ...r, row: Object.fromEntries(r.rows.map((x) => [x.label, x.value])) };
 }
 function fourSeparateRows(r) {
   assert.equal(r.detailsOpen, false, 'read before any disclosure is opened');
