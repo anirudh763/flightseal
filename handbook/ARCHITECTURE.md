@@ -131,7 +131,9 @@ commitments, never judges of a verdict (`aws:AD-14`).
 ### AD-6 — Every browser job is bounded and disposable [ADOPTED]
 - **Binds:** `docs/wasm/client.mjs`, workers, OPFS output
 - **Prevents:** a large or hostile file freezing the tab or leaving stale output.
-- **Rule:** each operation has a byte cap (`docs/wasm/client.mjs:6`-`9`), runs in a fresh worker and has a deadline;
+- **Rule:** each engine operation (verify, seal, import) has a byte cap (`docs/wasm/client.mjs:6`-`9`), runs in a
+  fresh worker and has a five-minute deadline (`docs/wasm/client.mjs:39`). Whole-file hashing for large-file lists
+  has neither, by design: it keeps one chunk in memory at a time (`docs/wasm/client.mjs:67`), so it must stay cancellable;
   stale positive results clear when inputs change; temporary output is recovered or cleared on the next visit.
 
 ### AD-7 — The static host serves `docs/` as built; generated assets are rebuilt, not edited [ADOPTED]
@@ -180,5 +182,5 @@ commitments, never judges of a verdict (`aws:AD-14`).
   version bump is justified (DECISIONS, known limitation).
 - **Deploying the registry or the HTTP adapter.** Owner keeps both off the public build until a dedicated origin and
   production auth exist; their contracts are `aws:AD-1`..`aws:AD-24` and [server workspaces](SERVER_WORKSPACES.md).
-- **Dark theme.** The console is light-only by owner standard; a dark palette is not decided.
+- **Dark theme.** The console is light-only (`newweb/src/style.css:889`) by owner standard; a dark palette is not decided.
 - **Trusted timestamps.** Receipt v1 carries no signed time; RFC 3161 or similar is not chosen.

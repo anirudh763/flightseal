@@ -13,13 +13,13 @@ repository.
 
 | Check | Scope | Result |
 | --- | --- | --- |
-| Route matrix | 22 hashes (every sidebar, footer and legal page, moved pages, the sample, two unknown hashes) x 390/1440 px x light/dark = 88 loads | 0 console errors, 0 page errors, 0 pages wider than the viewport, 0 axe violations (WCAG 2.0/2.1 A and AA, 2.2 AA tags) |
+| Route matrix | 22 hashes (every sidebar, footer and legal page, moved pages, the sample, two unknown hashes) x 390/1440 px x `prefers-color-scheme` light/dark = 88 loads | 0 console errors, 0 page errors, 0 pages wider than the viewport, 0 axe violations (WCAG 2.0/2.1 A and AA, 2.2 AA tags). The console is light-only (`color-scheme: light`, `newweb/src/style.css:889`), so the dark loads render the light theme; there is no dark theme to test (F-13). |
 | Failed requests | same 88 loads | only `#/app/system`: 4 aborted requests per load (finding F-08) |
-| Navigation | every `#` link from Seal, clicked in turn | every link reaches a page with a matching `<h1>` |
+| Navigation | clicked: Seal, Verify, Trust, the brand link, Flight-log tools and its three links, Help, Install help, Report a bug, Add company, Generate Ed25519 key; at 390 the Menu sheet (open, Escape, follow a link); plus a `goto` of every `#` link | every link reaches a page with a matching `<h1>` and focus moves to it; Escape closes Menu, Install help and Report a bug and returns focus to the opener; Report a bug only opens a GitHub issue draft on request (0 off-origin requests during the run) |
 | Keyboard (automated, not a human pass) | 45 Tabs on Home and Seal at 1440, Verify at 390; skip link; Try a sample by keyboard | focus never lost or trapped, every stop shows a ring, skip link moves focus to the content, sample reached in 4 Tabs and focus lands on the result heading |
 | Flows | Try a sample; reload; Back/Forward; Seal 2 files to a proof ZIP; verify that ZIP with one changed original | all complete with no errors (details in F-05, F-06) |
-| Edge inputs | empty, non-ZIP, 70 MB zero-filled `.zip`, random `.fseal`, 0-byte file sealed, 101 files | each gets a specific message or a disabled action; none crashed |
-| Old links and hashes | 10 old root-page and console URLs | all land on a real page; two lose what they pointed at (F-11) |
+| Edge inputs | empty, non-ZIP, 70 MB zero-filled `.zip`, random `.fseal`, 0-byte file sealed, 101 files, a 48,000,000-byte file in Small file mode | each gets a specific message or a disabled action; none crashed |
+| Old links and hashes | 10 old root-page and console URLs | each opens a console page (`#%%%` opens Page not found); two lose what they pointed at (F-11) |
 | Offline | reload offline before and after Help → Prepare offline | fails before, works after (F-07) |
 | 320 px, dark, reduced motion | Home, Seal, Verify, Trust, sample | no overflow, 0 animated elements; the page stays light in dark mode (F-13) |
 | Deployment | `curl` of 18 paths on Vercel, headers on Vercel and GitHub Pages | see [Deployment](#deployment) |
@@ -47,6 +47,8 @@ without a clear reason; **Low** = friction or wording; **Info** = recorded behav
 | F-12 | Low | A stale label in an error: "To seal any other file, use Seal & send." The page is now called Seal. | Shown when an unsupported file is chosen in the flight-log source input; `newweb/src/main.jsx:964`, `:1016`. |
 | F-13 | Info | Dark mode is not supported: with `prefers-color-scheme: dark` the body stays `rgb(243, 246, 250)`. This matches the owner's light-default standard. | 320 px dark run. |
 | F-14 | Low | A 0-byte file seals with no note ("Sealed · 1 file · 0 bytes"). | Edge run with `empty.txt`. |
+| F-16 | Low | In Small file mode an over-cap file is accepted and Seal stays enabled; the 45 MiB limit is reported only after pressing Seal. | Edge run with a 48,000,000-byte file. |
+| F-17 | Info | Reloading Seal clears chosen files and the Case ID with no prompt; the prompt exists only once a bundle is sealed and not downloaded. | Mid-flow run. |
 | F-15 | Info | Vercel serves `access-control-allow-origin: *` on every file and plain-text 404 pages; hash routes make deep path URLs (`/flightseal/console/verify`) 404 by design. | `curl` results under Deployment. |
 
 Nothing was found for: console errors, axe violations, horizontal overflow at 390 or 1440 (or 320), keyboard traps,
@@ -113,7 +115,8 @@ council was run by hand. Each says what got in the way; the ranked list follows.
 | Empty file on Verify | Treated as a sealed file; asks for the receipt message; Check stays disabled. |
 | 0-byte file on Seal | Seals it ("1 file · 0 bytes") with no note (F-14). |
 | Non-ZIP renamed `.zip` | "Use the original HashWing proof ZIP. The archive is incomplete or has unexpected contents."; Check disabled. |
-| 70 MB zero-filled `.zip` | Same message; tab stayed responsive. |
+| 70 MB zero-filled `.zip` | Same malformed-archive message (this tests a bad archive, not a size cap). |
+| 48,000,000-byte file in Small file mode (cap 45 MiB) | Accepted into the list with Seal enabled; only after Seal: "This file is larger than 45 MiB. Choose Large files instead." (F-16). Page stayed scriptable (longest gap between 100 ms probes: 116 ms). |
 | Random bytes as `.fseal` | Asks for the receipt message; Check disabled; no crash. |
 | 101 files on Seal | "You picked 101 files. Choose up to 100 at a time…"; Seal disabled. |
 | Unsupported type in the flight-log input | Clear error, with the stale "Seal & send" label (F-12). |
@@ -124,7 +127,9 @@ council was run by hand. Each says what got in the way; the ranked list follows.
 | Deep path URL (`/flightseal/console/verify`) | Vercel 404, plain text (F-15). |
 | Reload on the sample result | Result shown again. |
 | Back, then Forward from the sample | Back to Home; Forward reloads the result. |
-| Reload mid-seal, Back during a seal | Not run; must be tested (owner keeps the "Leave site?" warning). |
+| Reload with files chosen, before sealing | No prompt; chosen files and Case ID are cleared (F-17). |
+| Back with a sealed, undownloaded bundle | No prompt (an in-app hash change); Forward returns to Seal with Download proof bundle still offered. |
+| Reload with a sealed, undownloaded bundle | Browser "Leave site?" (`beforeunload`) prompt; after dismissing, the job stays in Sealed on this device. |
 | Offline first visit | Reload fails (F-07). |
 | Offline after Prepare offline | Console and sample work. |
 | 320 px, dark, reduced motion | No overflow; 0 animated elements; light colours kept (F-13). |
@@ -140,11 +145,11 @@ format, the C++ core or `docs/verifier.js` verdicts (AD-1). Non-goals: dark them
 | Order | Change | Maps to | Test that must fail first |
 | --- | --- | --- | --- |
 | 1 | Add `tests/web/smoke_live.mjs` (not a local gate): asset names match `docs/console/index.html`, Wasm MIME, CSP header, Try a sample at 390 and 1440 with no console errors. | AD-9, C-3 | Run against the Pages URL: the CSP-header check fails today. |
-| 2 | Pick one canonical host. Either turn GitHub Pages off (owner action in repo settings) or redirect Pages to Vercel; update AGENTS.md and the readiness page. Add `Permissions-Policy` to `vercel.json`. | AD-7, C-3 | Smoke test (1) against Pages. |
+| 2 | Owner choice: on 2026-11-18 the owner chose to stay on `anirudh763.github.io/flightseal`; since then #74 added Vercel and the README links it. Pages cannot send custom headers, so either make Vercel canonical (turn Pages off or point it at Vercel) or accept the weaker Pages headers in writing. Update AGENTS.md and the readiness page to match. Add `Permissions-Policy` to `vercel.json`. | AD-7, C-3 | Smoke test (1) against Pages. |
 | 3 | Move "What are you sealing?" above the files list on Seal. | AD-8, C-1 | Browser test: the radio group precedes the Seal button in DOM and Tab order. |
 | 4 | Changed-copy wording: when names are off, say "1 file doesn't match any sealed fingerprint" rather than "missing", or default names on for proof ZIPs (owner choice; names are signed and visible to the reviewer). | AD-4, AD-8, C-2 | `support-case`/manifest unit test with one edited original. |
 | 5 | Offline status line on Seal and Verify ("Not ready offline · Prepare") linking to Help. | AD-6, C-4 | Browser test: first visit shows "not ready"; after Prepare shows "ready". |
 | 6 | Link and route fixes: profile "limits" link to `#/app/guide`; not-found action to Home; map `px4-intact` to `px4`; drop `?record=0` from nav; do not mount the System page's fetches before the redirect. | AD-7, C-5, C-7 | `tests/web/redirect.test.mjs` and `newweb/tests/nav-rules.mjs` cases for each URL. |
-| 7 | Copy pass: profile page headings and checklist, "Seal & send" to "Seal", sample header without the internal name and duplicate sample link, title "HashWing" on Home, a note for 0-byte files. | AD-8, C-6, C-8 | `tests/web/copy.test.mjs` strings. |
+| 7 | Copy pass: profile page headings and checklist, "Seal & send" to "Seal", sample header without the internal name and duplicate sample link, title "HashWing" on Home, a note for 0-byte files, and the Small file size check when the file is chosen, not after Seal. | AD-6, AD-8, C-1, C-6, C-8 | `tests/web/copy.test.mjs` strings; a browser test that a 46 MiB file shows the limit before Seal. |
 | 8 | Human VoiceOver pass of seal, verify, errors and downloads; record setup and observations. | AD-8, C-9 | Not automatable; owner task. |
 | 9 | Close the spine's open items: a CI step that rebuilds the console and diffs `docs/console`; the weak-key refusal in `tools/fseal_py.py`; align `customHttp.yml` with `vercel.json` if Amplify stays. | AD-5, AD-7, C-3 | CI diff step fails on a hand-edited bundle; a pytest weak-key vector fails today. |
