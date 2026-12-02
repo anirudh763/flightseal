@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   BYTES_DIFFER, applyRegistryRecord, composeNote, landingLine, manifestReport, parseLandingLine, parseNote, parseSealedLine, reportedInterval,
-  timeFields, toIsoFromLocal, trustLine,
+  completenessLine, timeFields, timeSource, toIsoFromLocal, trustLine,
 } from '../src/recipient-trust.mjs';
 import { SOURCES } from '../src/trusted-keys.mjs';
 
@@ -344,4 +344,15 @@ test('manifestReport with the record step: the Result line equals the lowered he
   }
   const plain = manifestReport(args);
   assert.ok(!plain.text.includes('Registry record') && !('record' in JSON.parse(plain.json)), 'no link, no record line');
+});
+
+test('Time source names where each time comes from, apart from integrity and trust', () => {
+  assert.equal(timeSource({ proofReport: { flightEnded: LANDING } }), 'Seal: device clock · Flight end: operator reported · No trusted timestamp');
+  assert.equal(timeSource({ proofReport: { flightEnded: '' } }), 'Seal: device clock · No trusted timestamp');
+  assert.equal(timeSource({ proofReport: {}, registry: { value: LANDING } }), 'Seal: device clock · Registry acceptance: registry clock · No trusted timestamp');
+});
+
+test('completeness counts delivered sealed items, matching or not; extras do not count', () => {
+  assert.equal(completenessLine([{ status: 'match' }, { status: 'bytes-differ' }, { status: 'match' }]), 'Complete: 3 of 3 sealed files delivered');
+  assert.equal(completenessLine([{ status: 'match' }, { status: 'bytes-differ' }, { status: 'missing' }]), 'Incomplete: 2 of 3 sealed files delivered');
 });
