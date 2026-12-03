@@ -100,7 +100,7 @@ and how long each side takes.
 
 ## How this was built
 
-Built by Anirudh Yadav Boosa with AI assistance (Claude) for design review and code. Guides, tests, benchmarks and
+Guides, tests, benchmarks and
 the security review are in the [handbook](handbook/README.md).
 
 ## License
