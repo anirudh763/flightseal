@@ -78,14 +78,7 @@ headline is "Files differ or are missing" (`newweb/src/recipient-trust.mjs:236`)
 **Tests.** `newweb/tests/support-case.test.mjs:127`, `:134` and `:140` cover pairing at the unit level, and the browser flow
 `newweb/tests/support-case-flow.mjs` ("two delivered files sharing a name …") covers it end to end.
 
-## For Accendero: the failure, the fix and the test
-
-The failure is above. A verifier guessed which same-name file a changed copy belonged to. A reviewer would then
-request the wrong artifact, and the screen gave no hint that it was a guess. The fix makes the tool refuse to guess
-and say so. The tests pin both directions: two exact copies with the same name match, and a single changed copy is
-never assigned to a particular item.
-
-## For Amazon: hashing, limits and a future case service
+## Hashing, limits and a future case service
 
 - **Local hashing.** Originals never leave the device. The browser worker reads 4 MiB slices into a reused
   WebAssembly heap and hashes them with OpenSSL SHA-256 ([MANIFEST_MODE.md](../MANIFEST_MODE.md#implementation)).
